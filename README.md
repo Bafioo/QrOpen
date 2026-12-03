@@ -27,6 +27,12 @@ QrOpen starts a local HTTP server, exposes it through a temporary Cloudflare HTT
 smartphone --HTTPS--> Cloudflare edge --Tunnel--> QrOpen on 127.0.0.1
 ```
 
+## PC-to-phone demo
+
+![QrOpen demo: a sample text file is downloaded in an iPhone-sized browser](images/pc-to-phone-demo.gif)
+
+Captured from QrOpen using a sample file and an iPhone-sized browser in a local test. No public tunnel was used for this recording.
+
 ## `[+]` Features
 
 - `[+]` Transfer files from **computer to smartphone** through a browser.
