@@ -208,7 +208,11 @@ static int record_file(const char *name, int64_t size, void *data) {
 
 static int file_order(const void *a, const void *b) {
     const char *first=((const SharedFile*)a)->name, *second=((const SharedFile*)b)->name;
+#ifdef _WIN32
+    int order=_stricmp(first,second);
+#else
     int order=strcasecmp(first,second);
+#endif
     return order?order:strcmp(first,second);
 }
 

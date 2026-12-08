@@ -37,7 +37,7 @@ proc openLink {} {
     }
     catch {exec $browser $::link &}
 }
-proc closeApp {} {
+proc stopSharing {} {
     global channel timer link
     if {$timer ne ""} {after cancel $timer; set timer {}}
     if {$channel ne ""} {
@@ -52,13 +52,16 @@ proc closeApp {} {
     }
     native stop
     set link {}
+}
+proc closeApp {} {
+    stopSharing
     destroy .
 }
 proc startupError {reason} {
-    # Never leave a share open while an error dialog is displayed.
-    native stop
+    # A modal message runs its own event loop; detach the tunnel callback first.
+    stopSharing
     tk_messageBox -type ok -icon error -title QrOpen -message $reason
-    closeApp
+    destroy .
 }
 proc qr244 {url} {
     # The native QR PPM already has the original four-module quiet zone.

@@ -29,13 +29,15 @@ static char *share_folder(Tcl_Interp *ip, Tcl_Obj *selection) {
 }
 static int start(Tcl_Interp *ip, Tcl_Obj *mode, Tcl_Obj *address, Tcl_Obj *selection) {
     const char *host=Tcl_GetString(address);
-    Tcl_Obj *list=interfaces();
-    Tcl_IncrRefCount(list);
     int count=0, allowed=!strcmp(host,"127.0.0.1");
     Tcl_Obj **entries;
-    Tcl_ListObjGetElements(ip,list,&count,&entries);
-    for (int i=0;i<count;++i) if (!strcmp(host,Tcl_GetString(entries[i]))) allowed=1;
-    Tcl_DecrRefCount(list);
+    if (!allowed) {
+        Tcl_Obj *list=interfaces();
+        Tcl_IncrRefCount(list);
+        Tcl_ListObjGetElements(ip,list,&count,&entries);
+        for (int i=0;i<count;++i) if (!strcmp(host,Tcl_GetString(entries[i]))) allowed=1;
+        Tcl_DecrRefCount(list);
+    }
     if (!allowed) return fail(ip,"Choose an active private network interface.");
     if (session.http) return fail(ip,"End the current session first.");
     if (!strcmp(Tcl_GetString(mode),"shared")) {
