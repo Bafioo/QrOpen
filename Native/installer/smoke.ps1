@@ -23,6 +23,29 @@ public static class QrOpenWindows {
         return id;
     }
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr param, IntPtr value);
+    [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+    [DllImport("gdi32.dll")] private static extern uint GetPixel(IntPtr dc, int x, int y);
+    public static bool HasPaintedQr(Rect bounds) {
+        int w = bounds.Right - bounds.Left, h = bounds.Bottom - bounds.Top;
+        IntPtr dc = GetDC(IntPtr.Zero);
+        if (dc == IntPtr.Zero) return false;
+        int dark = 0, light = 0;
+        try {
+            for (int i = 0; i < 13; i++) {
+                for (int j = 0; j < 13; j++) {
+                    int x = bounds.Left + (int)(w * (.34 + i * .027)), y = bounds.Top + (int)(h * (.27 + j * .021));
+                    uint rgb = GetPixel(dc, x, y);
+                    if (rgb == 0xFFFFFFFFu) continue;
+                    int r = (int)(rgb & 255), g = (int)((rgb >> 8) & 255), b = (int)((rgb >> 16) & 255);
+                    if (r < 35 && g < 35 && b < 35) dark++;
+                    if (r > 245 && g > 245 && b > 245) light++;
+                }
+            }
+        } finally { ReleaseDC(IntPtr.Zero, dc); }
+        return dark >= 20 && light >= 20;
+    }
     public static IntPtr FindExactTitle(string expected) {
         IntPtr found = IntPtr.Zero;
         EnumWindows((hwnd, param) => {
@@ -141,20 +164,11 @@ if ($LASTEXITCODE -ne 0 -or $helperInfo -notmatch 'cloudflared version') {
     throw 'The packaged Cloudflare helper could not report its version.'
 }
 
-$app = Start-Process -FilePath $installed -WorkingDirectory $install -PassThru
-try {
-    $window = Wait-Window 'QrOpen' $app
-    Save-Window $window (Join-Path $preview 'qropen-app.png')
-} finally {
-    $app.Refresh()
-    if (!$app.HasExited) {
-        $null = $app.CloseMainWindow()
-        if (!$app.WaitForExit(5000)) { Stop-Process -Id $app.Id -Force }
-    }
-}
+# Verify the real bundled helper before putting the deterministic local fixture in its place.
+& (Join-Path $PSScriptRoot 'benchmark.ps1') -Installed $installed -Build $build -Review $preview
 
 $run = Start-Process -FilePath $uninstall -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
 if ($run.ExitCode -ne 0 -or (Test-Path -LiteralPath $installed) -or (Test-Path -LiteralPath $shortcut)) {
     throw 'Silent uninstall did not remove the application and its shortcut.'
 }
-Write-Host 'Installer and installed GUI screenshots captured; install, launch and uninstall passed.'
+Write-Host 'Installer and both GUI screenshots captured; benchmark, install, launch and uninstall passed.'

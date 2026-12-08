@@ -1,7 +1,7 @@
 [Setup]
 AppId={{32B6A658-113E-410A-9B9E-8D881AECAEFD}
 AppName=QrOpen
-AppVersion=1.2.0-preview
+AppVersion=1.2.0-preview.2
 AppPublisher=Bafioo
 AppPublisherURL=https://github.com/Bafioo/QrOpen
 DefaultDirName={localappdata}\Programs\QrOpen
