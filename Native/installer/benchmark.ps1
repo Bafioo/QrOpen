@@ -42,14 +42,15 @@ function Wait-Ready([Diagnostics.Process] $Process) {
 
 function Run-Trial([string] $Exe, [string] $Screenshot) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
+    $startTicks = [Diagnostics.Stopwatch]::GetTimestamp()
     $process = Start-Process -FilePath $Exe -WorkingDirectory (Split-Path -Parent $Exe) -PassThru
     try {
         $window = Wait-Ready $process
         $ready = $clock.Elapsed.TotalMilliseconds
-        $rect = [QrOpenWindows+Rect]::new()
-        if (![QrOpenWindows]::GetWindowRect($window, [ref]$rect)) { throw 'Unable to measure the ready QrOpen window.' }
+        $rect = [QrOpenWindows]::PaintedBounds($window)
+        if ($rect.Right -le $rect.Left) { throw 'Unable to measure the ready QrOpen window.' }
         if ($Screenshot) { Save-Window $window $Screenshot }
-        return [pscustomobject]@{ Elapsed = $ready; Bounds = $rect; Process = $process; Window = $window }
+        return [pscustomobject]@{ Elapsed = $ready; StartTicks = $startTicks; Bounds = $rect; Process = $process; Window = $window }
     } catch {
         if (!$process.HasExited) { Stop-Process -InputObject $process -Force }
         throw
@@ -134,6 +135,8 @@ try {
         throw 'Recording frames or timing manifest are missing.'
     }
     $report['recorded_launch_ms'] = [Math]::Round($actual.Elapsed, 1)
+    $startOfVideo = [long](Get-Content -LiteralPath (Join-Path $frames 'ticks-start.txt'))
+    $report['launch_offset_in_video_ms'] = [Math]::Round(($actual.StartTicks - $startOfVideo) * 1000 / [Diagnostics.Stopwatch]::Frequency, 1)
     $report | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $Review 'startup-benchmark.json') -Encoding utf8
     Write-Host ('Recorded startup to ready: {0} ms' -f $report['recorded_launch_ms'])
 } finally {

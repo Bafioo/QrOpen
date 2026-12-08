@@ -16,6 +16,14 @@ public static class QrOpenWindows {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern int GetWindowText(IntPtr hwnd, StringBuilder title, int max);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+    [DllImport("dwmapi.dll")] private static extern uint DwmGetWindowAttribute(IntPtr hwnd, uint attr, out Rect rect, int size);
+    public static Rect PaintedBounds(IntPtr hwnd) {
+        Rect rect;
+        if (DwmGetWindowAttribute(hwnd, 9, out rect, Marshal.SizeOf(typeof(Rect))) == 0) return rect;
+        GetWindowRect(hwnd, out rect);
+        rect.Left += 8; rect.Top += 2; rect.Right -= 8; rect.Bottom -= 8;
+        return rect;
+    }
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint id);
     public static uint OwningProcess(IntPtr hwnd) {
         uint id;
@@ -27,24 +35,48 @@ public static class QrOpenWindows {
     [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
     [DllImport("gdi32.dll")] private static extern uint GetPixel(IntPtr dc, int x, int y);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int w, int h);
+    [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr obj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr dc);
+    [DllImport("gdi32.dll")] private static extern int SetStretchBltMode(IntPtr dc, int mode);
+    [DllImport("gdi32.dll")] private static extern bool StretchBlt(IntPtr target, int x, int y, int w, int h,
+        IntPtr source, int srcX, int srcY, int srcW, int srcH, uint rop);
     public static bool HasPaintedQr(Rect bounds) {
+        const int samples = 19;
         int w = bounds.Right - bounds.Left, h = bounds.Bottom - bounds.Top;
-        IntPtr dc = GetDC(IntPtr.Zero);
-        if (dc == IntPtr.Zero) return false;
+        IntPtr screen = GetDC(IntPtr.Zero);
+        if (screen == IntPtr.Zero) return false;
+        IntPtr memory = IntPtr.Zero, bitmap = IntPtr.Zero, previous = IntPtr.Zero;
         int dark = 0, light = 0;
         try {
-            for (int i = 0; i < 13; i++) {
-                for (int j = 0; j < 13; j++) {
-                    int x = bounds.Left + (int)(w * (.34 + i * .027)), y = bounds.Top + (int)(h * (.27 + j * .021));
-                    uint rgb = GetPixel(dc, x, y);
+            memory = CreateCompatibleDC(screen);
+            bitmap = CreateCompatibleBitmap(screen, samples, samples);
+            if (memory == IntPtr.Zero || bitmap == IntPtr.Zero) return false;
+            previous = SelectObject(memory, bitmap);
+            if (previous == IntPtr.Zero || previous == new IntPtr(-1)) return false;
+            SetStretchBltMode(memory, 3);  // COLORONCOLOR: nearest screen samples.
+            if (!StretchBlt(memory, 0, 0, samples, samples, screen,
+                    bounds.Left + (int)(w * .34), bounds.Top + (int)(h * .27),
+                    (int)(w * .324), (int)(h * .252), 0x00CC0020u)) return false;
+            // Sample the memory bitmap, never the desktop one pixel at a time.
+            for (int i = 0; i < samples; i++) {
+                for (int j = 0; j < samples; j++) {
+                    uint rgb = GetPixel(memory, i, j);
                     if (rgb == 0xFFFFFFFFu) continue;
                     int r = (int)(rgb & 255), g = (int)((rgb >> 8) & 255), b = (int)((rgb >> 16) & 255);
                     if (r < 35 && g < 35 && b < 35) dark++;
                     if (r > 245 && g > 245 && b > 245) light++;
                 }
             }
-        } finally { ReleaseDC(IntPtr.Zero, dc); }
-        return dark >= 20 && light >= 20;
+        } finally {
+            if (previous != IntPtr.Zero && previous != new IntPtr(-1)) SelectObject(memory, previous);
+            if (bitmap != IntPtr.Zero) DeleteObject(bitmap);
+            if (memory != IntPtr.Zero) DeleteDC(memory);
+            ReleaseDC(IntPtr.Zero, screen);
+        }
+        return dark >= 40 && light >= 40;
     }
     public static IntPtr FindExactTitle(string expected) {
         IntPtr found = IntPtr.Zero;
