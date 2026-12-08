@@ -88,7 +88,9 @@ static int native(ClientData data,Tcl_Interp *ip,int argc,Tcl_Obj *const argv[])
 #endif
     if (argc==5 && !strcmp(cmd,"start")) return start(ip,argv[2],argv[3],argv[4]);
     if (argc==3 && !strcmp(cmd,"qr")) return qr(ip,Tcl_GetString(argv[2]));
-    if (argc==2 && !strcmp(cmd,"interfaces")) Tcl_SetObjResult(ip,interfaces());
+    if (argc==2 && !strcmp(cmd,"logo"))
+        Tcl_SetObjResult(ip,Tcl_NewStringObj(logo_b64,-1));
+    else if (argc==2 && !strcmp(cmd,"interfaces")) Tcl_SetObjResult(ip,interfaces());
     else if (argc==2 && !strcmp(cmd,"stop")) session_stop(&session);
     else if (argc==2 && !strcmp(cmd,"status")) {
         if (session.http) {

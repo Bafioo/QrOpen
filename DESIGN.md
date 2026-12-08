@@ -8,13 +8,15 @@ a listener nor a tunnel.
 
 | State | Visible controls | Feedback |
 | --- | --- | --- |
-| Ready | Internet or Trusted Wi-Fi, Send files, Receive files | Prompt to choose what to share. LAN shows its interface and HTTP notice. |
+| Ready | Internet or Trusted Wi-Fi, Send to phone, Receive from phone | Prompt to choose what to share. LAN shows its interface and HTTP notice. |
 | Connecting | End session | Keep the event loop responsive while cloudflared starts. |
 | Sharing | QR, Copy link, End session | Show the selection count and last completed transfer. |
 | Receiving | QR, Copy link, End session, Open receiving folder | Show the actual destination and the final filename, including a duplicate suffix. |
 | Ended or disconnected | Network and file selection | Remove the QR and explain why the session ended. |
 
-Use system fonts and native dialogs. Keep the four-module quiet zone around the QR
+Keep the original monochrome palette, monospace presentation and folder mark.
+Use native selection dialogs; show each connection choice next to its consequences.
+Label actions by transfer direction rather than by implementation detail. Keep the four-module quiet zone around the QR
 and scale its pixels by an integer factor. Short status messages belong near the action.
 
 ## Phone
