@@ -5,6 +5,11 @@ if {[catch {
     if {[string range [native qr $url] 0 1] ne "P6"} {error "Invalid QR"}
     puts $url
     flush stdout
-    gets stdin
+    while {[gets stdin command] >= 0 && $command ne ""} {
+        if {$command ne "switch"} {error "Unsupported test command"}
+        native folder $::env(QROPEN_SWITCH_FOLDER)
+        puts $url
+        flush stdout
+    }
     native stop
 } reason]} {error $reason}

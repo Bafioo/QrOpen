@@ -1,54 +1,37 @@
-# Run with the headless driver under a display. No external tunnel or LAN needed.
+# Run the production desktop layout and commands using a loopback-only session.
 package require Tk
+set qropenTestMode 1
 source [file join [file dirname [info script]] .. desktop.tcl]
-proc check {condition} {if {![uplevel 1 [list expr $condition]]} {error "$condition (status: $::status)"}}
+proc check {condition} {
+    if {![uplevel 1 [list expr $condition]]} {error $condition}
+}
+check {[wm state .] eq "withdrawn"}
+set testRoot [file normalize [file join [file dirname [info script]] .. build gui-folders]]
+set initial [file join $testRoot initial]
+set alternate [file join $testRoot alternate]
+file mkdir $initial $alternate
+set sharedFolder $initial
+set folderLabel [file nativename $initial]
+set local [native start shared 127.0.0.1 $initial]
+buildUi
+showLink $local
 update
-check {!$active && $link eq ""}
-check {[winfo ismapped .panel.send] && [winfo ismapped .panel.receive]}
-check {[image width brandMark] >= 32 && [winfo ismapped .panel.header.icon]}
-check {[string match "Send to phone*" [.panel.send cget -text]]}
-check {[string match "Receive from phone*" [.panel.receive cget -text]]}
-check {[winfo ismapped .panel.choices] && ![winfo ismapped .panel.address]}
-set originalAddresses $addresses
-# Test selection and layout even on a runner with no private adapter.
-set addresses [list 127.0.0.1]
-readyUi
-.panel.lan invoke
-update
-check {$network eq "LAN" && [winfo ismapped .panel.address] && [winfo ismapped .panel.addresslabel]}
-check {[dict get [grid info .panel.address] -row] > [dict get [grid info .panel.addresslabel] -row]}
-check {[string match "*not encrypted*" $networkNote]}
-set addresses $originalAddresses
-# Exercise the GUI's session state on loopback using the same native handler.
-set network LAN
-set address 127.0.0.1
-begin send [list [info script]]
-update
-check {$active && [string match http://127.0.0.1:* $link]}
-check {[image width qrImage] >= 100 && [winfo ismapped .panel.qr]}
-check {[image width qrImage] % [image width qrSource] == 0}
-check {![winfo ismapped .panel.send] && ![winfo ismapped .panel.choices]}
-check {[winfo ismapped .panel.stop] && $directionNote eq "Computer to phone"}
-.panel.copy invoke
-check {[clipboard get] eq $link && [.panel.copy cget -text] eq "Link copied"}
-.panel.stop invoke
-update
-check {!$active && $link eq "" && ![winfo ismapped .panel.qr]}
-check {[.panel.copy cget -text] eq "Copy link" && [winfo ismapped .panel.send]}
-set network LAN
-set address 127.0.0.1
-begin receive [file dirname [info script]]
-update
-check {$active && [winfo ismapped .panel.open] && $directionNote eq "Phone to computer"}
-stopSession
-set network Internet
-# A single empty directory makes the missing-tunnel check deterministic, even
-# on Windows where an empty environment value deletes the variable.
-set originalPath $env(PATH)
-set emptyDir [file normalize [file join [file dirname [info script]] .. build empty-path]]
-file mkdir $emptyDir
-set env(PATH) $emptyDir
-begin send [list [info script]]
-set env(PATH) $originalPath
-check {!$active && [string match "*cloudflared*" $status]}
-destroy .
+check {[wm state .] eq "normal" && $rendered}
+check {[wm resizable .] eq {0 0}}
+check {[image width qrImage] == 244 && [image height qrImage] == 244}
+check {[qrImage get 0 0] eq {255 255 255} && [qrImage get 243 243] eq {255 255 255}}
+check {[image width windowIcon] == 512 && [winfo ismapped .panel.hero]}
+check {[.panel.link cget -text] eq $local && [bind .panel.link <Button-1>] eq "openLink"}
+check {[.panel.status cget -text] eq {[x] secure tunnel active}}
+check {[.panel.change cget -text] eq "Change folder" && [.panel.close cget -text] eq "Close"}
+rename tk_chooseDirectory originalChooseDirectory
+proc tk_chooseDirectory args {return $::alternate}
+.panel.change invoke
+check {$sharedFolder eq $alternate && $link eq $local}
+check {[.panel.folder cget -text] eq [file nativename $alternate]}
+rename tk_chooseDirectory {}
+rename originalChooseDirectory tk_chooseDirectory
+set destroyed 0
+bind . <Destroy> {if {"%W" eq "."} {set ::destroyed 1}}
+.panel.close invoke
+check {$destroyed && $link eq ""}

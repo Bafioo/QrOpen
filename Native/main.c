@@ -20,6 +20,13 @@ static char *filename_utf8(Tcl_Obj *obj) {
     Tcl_FreeEncoding(enc);
     return result;
 }
+static char *share_folder(Tcl_Interp *ip, Tcl_Obj *selection) {
+    Tcl_Obj *absolute=Tcl_FSGetNormalizedPath(ip,selection);
+    if (!absolute) return NULL;
+    char *folder=filename_utf8(absolute);
+    if (folder && !is_share_directory(folder)) { free(folder); return NULL; }
+    return folder;
+}
 static int start(Tcl_Interp *ip, Tcl_Obj *mode, Tcl_Obj *address, Tcl_Obj *selection) {
     const char *host=Tcl_GetString(address);
     Tcl_Obj *list=interfaces();
@@ -31,7 +38,12 @@ static int start(Tcl_Interp *ip, Tcl_Obj *mode, Tcl_Obj *address, Tcl_Obj *selec
     Tcl_DecrRefCount(list);
     if (!allowed) return fail(ip,"Choose an active private network interface.");
     if (session.http) return fail(ip,"End the current session first.");
-    if (!strcmp(Tcl_GetString(mode),"receive")) {
+    if (!strcmp(Tcl_GetString(mode),"shared")) {
+        if (strcmp(host,"127.0.0.1")) return fail(ip,"The shared folder must use loopback.");
+        session.destination=share_folder(ip,selection);
+        if (!session.destination) return fail(ip,"Choose an existing shared folder.");
+        session.shared=1;
+    } else if (!strcmp(Tcl_GetString(mode),"receive")) {
         Tcl_StatBuf st;
         if (Tcl_FSStat(selection,&st) || !S_ISDIR(st.st_mode))
             return fail(ip,"Choose an existing destination folder.");
@@ -88,6 +100,13 @@ static int native(ClientData data,Tcl_Interp *ip,int argc,Tcl_Obj *const argv[])
 #endif
     if (argc==5 && !strcmp(cmd,"start")) return start(ip,argv[2],argv[3],argv[4]);
     if (argc==3 && !strcmp(cmd,"qr")) return qr(ip,Tcl_GetString(argv[2]));
+    if (argc==3 && !strcmp(cmd,"folder")) {
+        if (!session.http || !session.shared) return fail(ip,"No shared-folder session is active.");
+        char *folder=share_folder(ip,argv[2]);
+        if (!folder) return fail(ip,"Choose an existing shared folder.");
+        session_change_folder(&session,folder);
+        return TCL_OK;
+    }
     if (argc==2 && !strcmp(cmd,"logo"))
         Tcl_SetObjResult(ip,Tcl_NewStringObj(logo_b64,-1));
     else if (argc==2 && !strcmp(cmd,"interfaces")) Tcl_SetObjResult(ip,interfaces());

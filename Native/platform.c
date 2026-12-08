@@ -19,6 +19,7 @@ static wchar_t *wide(const char *s) {
     return w;
 }
 #else
+#include <dirent.h>
 #include <unistd.h>
 #include <fcntl.h>
 #include <arpa/inet.h>
@@ -26,9 +27,7 @@ static wchar_t *wide(const char *s) {
 #include <net/if.h>
 #endif
 
-int random_hex(char *out, size_t bytes) {
-    unsigned char data[32];
-    if (bytes > sizeof(data)) return 0;
+static int entropy(unsigned char *data, size_t bytes) {
 #ifdef _WIN32
     if (BCryptGenRandom(NULL, data, (ULONG)bytes, BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0) return 0;
 #else
@@ -38,6 +37,27 @@ int random_hex(char *out, size_t bytes) {
     fclose(rng);
     if (n != bytes) return 0;
 #endif
+    return 1;
+}
+
+int random_token(char out[33]) {
+    const char digits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    unsigned char data[24];
+    if (!entropy(data,sizeof(data))) return 0;
+    for (size_t i=0, j=0; i<sizeof(data); i+=3) {
+        unsigned n=((unsigned)data[i]<<16)|((unsigned)data[i+1]<<8)|data[i+2];
+        out[j++]=digits[(n>>18)&63];
+        out[j++]=digits[(n>>12)&63];
+        out[j++]=digits[(n>>6)&63];
+        out[j++]=digits[n&63];
+    }
+    out[32]=0;
+    return 1;
+}
+
+int random_hex(char *out, size_t bytes) {
+    unsigned char data[32];
+    if (bytes > sizeof(data) || !entropy(data,bytes)) return 0;
     const char digits[] = "0123456789abcdef";
     for (size_t i = 0; i < bytes; ++i) {
         out[2*i] = digits[data[i] >> 4];
@@ -45,6 +65,62 @@ int random_hex(char *out, size_t bytes) {
     }
     out[2*bytes] = 0;
     return 1;
+}
+
+int is_share_directory(const char *path) {
+#ifdef _WIN32
+    wchar_t *w = wide(path);
+    if (!w) return 0;
+    DWORD attrs = GetFileAttributesW(w);
+    free(w);
+    return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY)
+        && !(attrs & FILE_ATTRIBUTE_REPARSE_POINT);
+#else
+    struct stat st;
+    return !lstat(path,&st) && S_ISDIR(st.st_mode);
+#endif
+}
+
+int enumerate_shared(const char *directory, directory_file add, void *data) {
+#ifdef _WIN32
+    wchar_t *w = wide(directory);
+    if (!w) return 0;
+    size_t n = wcslen(w);
+    wchar_t *pattern = realloc(w,(n+3)*sizeof(*w));
+    if (!pattern) { free(w); return 0; }
+    wcscpy(pattern+n,L"/*");
+    WIN32_FIND_DATAW f;
+    HANDLE search = FindFirstFileW(pattern,&f);
+    free(pattern);
+    if (search == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_FILE_NOT_FOUND;
+    int ok=1;
+    do {
+        if (f.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+        char name[1024];
+        if (!WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,f.cFileName,-1,name,sizeof(name),NULL,NULL))
+            continue;
+        if (!add(name,((int64_t)f.nFileSizeHigh<<32)|f.nFileSizeLow,data)) { ok=0; break; }
+    } while (FindNextFileW(search,&f));
+    if (ok && GetLastError()!=ERROR_NO_MORE_FILES) ok=0;
+    FindClose(search);
+    return ok;
+#else
+    int fd = open(directory,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
+    if (fd < 0) return 0;
+    DIR *dir=fdopendir(fd);
+    if (!dir) { close(fd); return 0; }
+    int ok=1;
+    for (;;) {
+        errno=0;
+        struct dirent *entry=readdir(dir);
+        if (!entry) { if (errno) ok=0; break; }
+        struct stat st;
+        if (!fstatat(fd,entry->d_name,&st,AT_SYMLINK_NOFOLLOW) && S_ISREG(st.st_mode) &&
+            !add(entry->d_name,st.st_size,data)) { ok=0; break; }
+    }
+    closedir(dir);
+    return ok;
+#endif
 }
 
 FILE *open_shared(const char *path, int64_t *size) {

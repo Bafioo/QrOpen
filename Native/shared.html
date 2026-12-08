@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>QrOpen</title><style>
+*{box-sizing:border-box}body{margin:0;background:#fdfcfc;color:#201d1d;font:16px/1.5 Consolas,"Liberation Mono","Courier New",monospace}main{max-width:680px;margin:auto;padding:48px 24px 64px}
+header{margin-bottom:32px}.wordmark{font-size:38px;font-weight:700;line-height:1.2}header p{margin:8px 0 0;color:#646262;font-size:14px}
+.terminal{margin-bottom:48px;padding:32px;background:#201d1d;color:#fdfcfc}.terminal strong{display:block;font-size:16px}.terminal p{margin:32px 0 4px;padding:10px 12px;border-radius:4px;background:#302c2c}.terminal small{color:#9a9898}
+section.transfer{padding:24px 0;border-top:1px solid #dedada}h2{margin:0 0 16px;font-size:16px}input{width:100%;padding:12px;background:#f8f7f7;color:#201d1d;border:1px solid #dedada;border-radius:4px;font:inherit}
+input:focus{background:#fdfcfc;border-color:#201d1d;outline:0}input::file-selector-button{margin-right:12px;padding:6px 12px;border:1px solid #646262;border-radius:4px;background:#fdfcfc;color:#201d1d;font:inherit;cursor:pointer}
+button{width:100%;margin-top:12px;padding:6px 20px;border:1px solid #201d1d;border-radius:4px;background:#201d1d;color:#fdfcfc;font:500 16px/2 Consolas,"Liberation Mono","Courier New",monospace;cursor:pointer}button:active{background:#0f0000}button:disabled{background:#f1eeee;color:#9a9898;border-color:#f1eeee;cursor:default}
+progress{width:100%;margin-top:12px;accent-color:#201d1d}#status{min-height:24px;margin-top:8px;color:#646262}ul{list-style:none;padding:0;margin:0}li{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid #dedada}li::before{content:"[+]";font-weight:700}a{color:#201d1d;text-decoration:underline;overflow-wrap:anywhere}small{margin-left:auto;white-space:nowrap;color:#646262}
+@media(max-width:640px){main{padding:32px 18px 48px}.wordmark{font-size:28px}.terminal{padding:24px 18px;margin-bottom:32px}li{font-size:14px}}
+</style></head><body><main><header><div class="wordmark">QROPEN</div><p>[ INTERNET FILE TRANSFER ]</p></header><section class="terminal"><strong>[x] secure tunnel active</strong><p>computer &lt;-&gt; smartphone</p><small>works across different networks</small></section><section class="transfer"><h2>[+] Send to computer</h2><input id="picker" type="file" multiple><small>100 MB maximum per file</small><button id="send">Send files</button><progress id="progress" value="0" max="1" hidden></progress><div id="status" role="status"></div></section><section class="transfer"><h2>[+] Download from computer</h2><ul>{{FILES}}</ul></section></main>
+<script>
+const picker=document.querySelector('#picker'),button=document.querySelector('#send'),bar=document.querySelector('#progress'),status=document.querySelector('#status');
+button.onclick=async()=>{if(!picker.files.length)return;button.disabled=true;bar.hidden=false;let done=0;
+try{for(const file of picker.files){status.textContent=`Sending ${file.name}...`;const response=await fetch('upload',{method:'POST',headers:{'X-Filename':encodeURIComponent(file.name),'Content-Type':'application/octet-stream'},body:file});if(!response.ok)throw Error(`${response.status} ${response.statusText}`);bar.value=++done/picker.files.length}status.textContent='Transfer complete.';setTimeout(()=>location.reload(),500)}
+catch(error){status.textContent=`Error: ${error.message}`;button.disabled=false}};
+</script></body></html>

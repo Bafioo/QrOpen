@@ -8,10 +8,11 @@ typedef struct {
     char prefix[68];
     char *destination;
     SharedFile files[FILE_LIMIT];
-    int count, port, received_count;
+    int count, port, received_count, shared;
     char last[320];
     int64_t accepted;
 } Session;
 int session_listen(Session *s, const char *address);
+void session_change_folder(Session *s, char *folder);
 void session_stop(Session *s);
 #endif
