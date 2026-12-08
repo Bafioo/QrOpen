@@ -1,8 +1,8 @@
 name: Native preview
 on:
   push:
-    branches: [feature/native-secure-transfer]
-    paths: ['Native/**', '.github/workflows/native-preview.yml']
+    branches: [feature/native-installer]
+    paths: ['Native/**', '.github/workflows/native-preview.yml', 'images/file-folder.png', 'images/file-folder.ico']
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,25 +39,27 @@ jobs:
           build/driver.exe tests/gui.tcl
           strip build/QrOpen.exe
           python windows_zip.py build/QrOpen.exe /ucrt64 build/QrOpen-native-win64.zip
-      - name: Launch the extracted portable app outside MSYS2
+      - name: Build the per-user Windows installer
         shell: pwsh
-        run: |
-          Expand-Archive build/QrOpen-native-win64.zip build/portable
-          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          Remove-Item Env:TCL_LIBRARY,Env:TK_LIBRARY,Env:TCLLIBPATH -ErrorAction SilentlyContinue
-          $app = Start-Process (Resolve-Path build/portable/QrOpen/bin/QrOpen.exe) -PassThru
-          try {
-            for ($n = 0; $n -lt 50; $n++) {
-              Start-Sleep -Milliseconds 200
-              $app.Refresh()
-              if ($app.HasExited) { throw "App exited with code $($app.ExitCode)" }
-              if ($app.MainWindowTitle -eq "QrOpen") { break }
-            }
-            if ($app.MainWindowTitle -ne "QrOpen") { throw "Window did not open" }
-          } finally {
-            if (!$app.HasExited) { $app.CloseMainWindow() | Out-Null }
-          }
+        run: ./installer/build.ps1
+      - name: Verify install, launch and uninstall and capture both windows
+        shell: pwsh
+        run: ./installer/smoke.ps1
       - uses: actions/upload-artifact@v6
         with:
-          name: QrOpen-native-win64
-          path: Native/build/QrOpen-native-win64.zip
+          name: QrOpen-Windows-Installer
+          path: Native/build/installer/QrOpen-Setup-x64.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        with:
+          name: QrOpen-Windows-Screenshots
+          path: Native/build/review/*.png
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: QrOpen-Installer-Diagnostics
+          path: |
+            Native/build/install-smoke.log
+            Native/build/review/*.png
+          if-no-files-found: ignore

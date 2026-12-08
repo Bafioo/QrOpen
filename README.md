@@ -1,28 +1,45 @@
-# QrOpen · native preview
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/file-folder-white.png">
+    <source media="(prefers-color-scheme: light)" srcset="images/file-folder.png">
+    <img src="images/file-folder.png" alt="QrOpen logo" width="88">
+  </picture>
+</p>
 
-Send selected files from a computer to a phone, or receive files into a folder.
-The phone uses its browser. The desktop app uses C, CivetWeb and Tcl/Tk 8.6.
-Python is used by the build and test tools only.
+<h1 align="center">QrOpen</h1>
 
-## Try it
+<p align="center">Two-way file transfer between computers and phones. No phone app or account required.</p>
 
-On Windows, extract the complete native preview ZIP and open **QrOpen/bin/QrOpen.exe**.
-Keep the adjacent DLLs and the lib directory together. The preview is unsigned.
-The existing GitHub release is the Python edition.
+This branch is the native C desktop preview. It keeps the existing send and receive
+flow, with a redesigned desktop interface and a Windows x64 installer. The stable
+GitHub release is still the separate Python edition.
 
-1. Choose **Internet** for separate networks or **Trusted Wi-Fi** for a direct connection.
-2. Choose **Send files…** and select individual files, or **Receive files…** and choose a destination. Windows also accepts files dropped from Explorer.
-3. Scan the QR or use **Copy link**. In receive mode, selecting files on the phone starts a queue with progress, cancel and retry per file.
+## Install on Windows x64
+
+1. Open a successful [Native preview run on this branch](https://github.com/Bafioo/QrOpen/actions?query=branch%3Afeature%2Fnative-installer).
+2. Download the **QrOpen-Windows-Installer** artifact, then extract `QrOpen-Setup-x64.exe`.
+3. Run setup, then open **QrOpen** from the Start menu or from the final setup screen.
+
+Setup is per-user. It includes the Tcl/Tk runtime and the Cloudflare helper
+needed for Internet mode. You do not need to install Python or MSYS2 or edit
+your PATH. The preview installer and app are unsigned.
+
+## Send or receive files
+
+1. Choose **Internet** to connect across networks or **Trusted Wi-Fi** for a direct connection.
+2. Choose **Send to phone…** and select individual files, or **Receive from phone…** and choose a destination. Windows also accepts files dropped from Explorer.
+3. Scan the QR code or choose **Copy link**. In receive mode, selecting files on the phone starts a queue with progress, cancel and retry per file.
 4. Choose **End session** to revoke the link. Start another session to change files or direction.
 
-Internet mode starts a temporary Cloudflare tunnel to a loopback listener. Install
-cloudflared on the computer first (Windows: `winget install --id Cloudflare.cloudflared`).
-Quick Tunnels depend on the Cloudflare service. The app closes the session if the
-tunnel process exits. Cloudflare is an intermediary for the data.
+Internet mode starts a temporary Cloudflare tunnel to a loopback listener. Quick
+Tunnels depend on Cloudflare, which handles the connection between devices. The
+app ends the sharing session if the tunnel process exits. Linux and standalone
+source builds can also use a separately installed `cloudflared` on PATH.
 
 Trusted Wi-Fi uses **unencrypted HTTP** on one selected private IPv4 interface.
-Use it only on a trusted network. The PC and phone need to reach each other, and the
-computer's firewall must allow the connection on that network. This mode works offline.
+Use it only on a trusted network. The PC and phone need to reach each other, and
+the computer's firewall must allow the connection on that network. This mode works
+without Internet access.
 
 ## Phone-to-computer demo
 
@@ -62,6 +79,11 @@ make -j
 strip build/QrOpen.exe
 python windows_zip.py build/QrOpen.exe /ucrt64 build/QrOpen-native-win64.zip
 ```
+
+To build the installer after creating the portable ZIP, install Inno Setup 6 and run
+`pwsh -File Native/installer/build.ps1` from the repository root. The setup executable
+is written to `Native/build/installer/`. The build verifies the pinned Windows
+`cloudflared` download before bundling it.
 
 The build pins CivetWeb and the QR encoder to specific Git commits. The mobile UI and desktop layout are embedded in the binary. Tcl/Tk is dynamically linked. Linux drag-and-drop also works when the optional tkdnd package is installed.
 

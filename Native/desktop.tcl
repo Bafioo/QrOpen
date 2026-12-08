@@ -99,16 +99,28 @@ proc startTunnel {local} {
     set windows [expr {$::tcl_platform(platform) eq "windows"}]
     set sep [expr {$windows ? ";" : ":"}]
     set filename [expr {$windows ? "cloudflared.exe" : "cloudflared"}]
-    set searchPath {}
-    catch {set searchPath $::env(PATH)}
-    foreach dir [split $searchPath $sep] {
-        if {[file pathtype $dir] ne "absolute" || [file normalize $dir] eq [pwd]} continue
-        set path [file join $dir $filename]
-        if {[file isfile $path] && [file executable $path]} {set exe $path; break}
+    set tunnelOptions {}
+    if {$windows} {
+        # The installer places the verified helper alongside the app, not in the
+        # current working directory or a globally writable search path.
+        set bundled [file join [file dirname [info nameofexecutable]] $filename]
+        if {[file isfile $bundled] && [file executable $bundled]} {
+            set exe $bundled
+            set tunnelOptions {--no-autoupdate}
+        }
+    }
+    if {$exe eq ""} {
+        set searchPath {}
+        catch {set searchPath $::env(PATH)}
+        foreach dir [split $searchPath $sep] {
+            if {[file pathtype $dir] ne "absolute" || [file normalize $dir] eq [pwd]} continue
+            set path [file join $dir $filename]
+            if {[file isfile $path] && [file executable $path]} {set exe $path; break}
+        }
     }
     if {$exe eq ""} {error "Install cloudflared for Internet mode, or choose Trusted Wi-Fi."}
     regexp {^(http://[^/]+)(/.*)$} $local -> origin ::sessionPath
-    set ::channel [open [list | $exe tunnel --url $origin 2>@1] r]
+    set ::channel [open [list | $exe tunnel {*}$tunnelOptions --url $origin 2>@1] r]
     fconfigure $::channel -blocking 0 -buffering line
     fileevent $::channel readable tunnelOutput
     set ::timer [after 30000 {stopSession "Tunnel timed out. Check your connection and retry."}]

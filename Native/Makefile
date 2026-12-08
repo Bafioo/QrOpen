@@ -12,6 +12,8 @@ LDFLAGS += -Wl,--gc-sections
 ifeq ($(OS),Windows_NT)
 CPPFLAGS += -D_WIN32_WINNT=0x0601 -DWIN32_LEAN_AND_MEAN
 WIN_OBJECT = $(BUILD)/win_drop.o
+APP_RESOURCE = $(BUILD)/qropen-res.o
+WINDRES ?= windres
 LIBS = -lbcrypt -liphlpapi -lws2_32 -lshell32 -lcomctl32 -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic
 EXT = .exe
 GUI_FLAGS = -mwindows
@@ -33,7 +35,11 @@ $(BUILD)/qrcodegen.o: $(QR)/c/qrcodegen.c | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 $(BUILD)/%.o: %.c platform.h server.h $(BUILD)/assets.h | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Wall -Wextra -Werror -c $< -o $@
-$(BUILD)/QrOpen$(EXT): $(BUILD)/main.o $(CORE)
+ifeq ($(OS),Windows_NT)
+$(BUILD)/qropen-res.o: installer/QrOpen.rc ../images/file-folder.ico | $(BUILD)
+	$(WINDRES) -i $< -o $@
+endif
+$(BUILD)/QrOpen$(EXT): $(BUILD)/main.o $(CORE) $(APP_RESOURCE)
 	$(CC) $(LDFLAGS) $(GUI_FLAGS) $^ $(TCL_LIBS) $(LIBS) -o $@
 $(BUILD)/driver$(EXT): main.c $(CORE) $(BUILD)/assets.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -DQROPEN_TEST main.c $(CORE) $(TCL_LIBS) $(LIBS) -o $@
