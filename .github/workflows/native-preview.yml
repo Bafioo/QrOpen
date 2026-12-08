@@ -1,0 +1,63 @@
+name: Native preview
+on:
+  push:
+    branches: [feature/native-secure-transfer]
+    paths: ['Native/**', '.github/workflows/native-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo apt-get update && sudo apt-get install -y tcl8.6-dev tk8.6 xvfb xauth
+      - working-directory: Native
+        run: |
+          make deps
+          make -j2 all test
+          xvfb-run -a build/driver tests/gui.tcl
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+        working-directory: Native
+    steps:
+      - uses: actions/checkout@v6
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-python mingw-w64-ucrt-x86_64-tcl
+            mingw-w64-ucrt-x86_64-tk mingw-w64-ucrt-x86_64-zlib
+      - run: |
+          make deps
+          make -j2 all test
+          build/driver.exe tests/gui.tcl
+          strip build/QrOpen.exe
+          python windows_zip.py build/QrOpen.exe /ucrt64 build/QrOpen-native-win64.zip
+      - name: Launch the extracted portable app outside MSYS2
+        shell: pwsh
+        run: |
+          Expand-Archive build/QrOpen-native-win64.zip build/portable
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Remove-Item Env:TCL_LIBRARY,Env:TK_LIBRARY,Env:TCLLIBPATH -ErrorAction SilentlyContinue
+          $app = Start-Process (Resolve-Path build/portable/QrOpen/bin/QrOpen.exe) -PassThru
+          try {
+            for ($n = 0; $n -lt 50; $n++) {
+              Start-Sleep -Milliseconds 200
+              $app.Refresh()
+              if ($app.HasExited) { throw "App exited with code $($app.ExitCode)" }
+              if ($app.MainWindowTitle -eq "QrOpen") { break }
+            }
+            if ($app.MainWindowTitle -ne "QrOpen") { throw "Window did not open" }
+          } finally {
+            if (!$app.HasExited) { $app.CloseMainWindow() | Out-Null }
+          }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: QrOpen-native-win64
+          path: Native/build/QrOpen-native-win64.zip
