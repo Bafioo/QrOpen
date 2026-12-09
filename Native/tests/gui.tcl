@@ -10,10 +10,23 @@ set testRoot [file normalize [file join [file dirname [info script]] .. build gu
 set initial [file join $testRoot initial]
 set alternate [file join $testRoot alternate]
 file mkdir $initial $alternate
-set sharedFolder $initial
-set folderLabel [file nativename $initial]
-set local [native start shared 127.0.0.1 $initial]
-buildUi
+rename defaultFolder realDefaultFolder
+proc defaultFolder {} {return $::initial}
+rename startTunnel realStartTunnel
+proc startTunnel {local} {
+    check {[wm state .] eq "normal" && [winfo ismapped .panel.hero]}
+    check {!$::rendered && $::link eq ""}
+    check {[.panel.status cget -text] eq {[ ] starting secure tunnel}}
+    set ::local $local
+}
+# The window is visible before a server or tunnel begins.
+openApp
+update idletasks
+check {![info exists local] && [wm state .] eq "normal" && [winfo ismapped .panel.hero]}
+check {[.panel.change instate disabled] && [.panel.close instate !disabled]}
+after 250 {if {![info exists ::local]} {set ::local {}}}
+vwait local
+check {$local ne "" && [.panel.change instate !disabled]}
 showLink $local
 update
 check {[wm state .] eq "normal" && $rendered}

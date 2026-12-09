@@ -1,5 +1,6 @@
 /* Local CI fixture. Deliberately never makes a network connection. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <windows.h>
 
@@ -10,6 +11,8 @@ int main(int argc, char **argv) {
         fputs("Unexpected fixture arguments\n", stderr);
         return 2;
     }
+    const char *delay = getenv("QROPEN_FIXTURE_DELAY_MS");
+    if (delay) Sleep((DWORD)strtoul(delay, NULL, 10));
     puts("Your quick Tunnel has been created! Visit it at https://qr-fixture-not-a-public-tunnel.trycloudflare.com");
     puts("Registered tunnel connection");
     fflush(stdout);

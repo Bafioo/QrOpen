@@ -6,6 +6,7 @@ wm withdraw .
 set link {}
 set channel {}
 set timer {}
+set startupJob {}
 set candidate {}
 set registered 0
 set sharedFolder {}
@@ -38,7 +39,8 @@ proc openLink {} {
     catch {exec $browser $::link &}
 }
 proc stopSharing {} {
-    global channel timer link
+    global channel timer startupJob link
+    if {$startupJob ne ""} {after cancel $startupJob; set startupJob {}}
     if {$timer ne ""} {after cancel $timer; set timer {}}
     if {$channel ne ""} {
         fileevent $channel readable {}
@@ -94,7 +96,9 @@ proc showLink {publicUrl} {
     set link $publicUrl
     qrImage configure -data [qr244 $link] -format ppm
     set rendered 1
-    tk::PlaceWindow . center
+    .panel.scan configure -text "Scan with your phone"
+    .panel.link configure -cursor hand2 -takefocus 1
+    .panel.status configure -text {[x] secure tunnel active}
 }
 proc tunnelOutput {} {
     global channel candidate registered link
@@ -168,6 +172,7 @@ proc buildUi {} {
     image create photo windowIcon -data [native logo] -format png
     wm iconphoto . -default windowIcon
     image create photo qrImage -width 244 -height 244
+    qrImage put $canvas -to 0 0 244 244
 
     ttk::frame .panel -padding {28 24} -style Main.TFrame
     grid .panel
@@ -182,9 +187,9 @@ proc buildUi {} {
     ttk::label .panel.hero.qr -image qrImage -background $canvas
     grid .panel.hero.qr
 
-    ttk::label .panel.scan -text "Scan with your phone" -style Body.TLabel -anchor center
+    ttk::label .panel.scan -text "Connecting..." -style Body.TLabel -anchor center
     grid .panel.scan -row 3 -column 0 -columnspan 2 -sticky ew -pady {18 4}
-    ttk::label .panel.link -textvariable link -cursor hand2 -style Link.TLabel -anchor center -justify center -wraplength 300 -takefocus 1
+    ttk::label .panel.link -textvariable link -style Link.TLabel -anchor center -justify center -wraplength 300 -takefocus 0
     grid .panel.link -row 4 -column 0 -columnspan 2 -sticky ew
     bind .panel.link <Button-1> openLink
     bind .panel.link <Return> openLink
@@ -195,22 +200,31 @@ proc buildUi {} {
     grid .panel.folderHeading -row 6 -column 0 -columnspan 2 -sticky ew
     ttk::label .panel.folder -textvariable folderLabel -width 40 -style Body.TLabel -anchor center
     grid .panel.folder -row 7 -column 0 -columnspan 2 -sticky ew -pady {4 16}
-    ttk::button .panel.change -text "Change folder" -command changeFolder -style Primary.TButton
+    ttk::button .panel.change -text "Change folder" -command changeFolder -style Primary.TButton -state disabled
     grid .panel.change -row 8 -column 0 -sticky ew -padx {0 4}
     ttk::button .panel.close -text Close -command closeApp -style Secondary.TButton
     grid .panel.close -row 8 -column 1 -sticky ew -padx {4 0}
-    ttk::label .panel.status -text {[x] secure tunnel active} -style Meta.TLabel -anchor center
+    ttk::label .panel.status -text {[ ] starting secure tunnel} -style Meta.TLabel -anchor center
     grid .panel.status -row 9 -column 0 -columnspan 2 -sticky ew -pady {18 0}
     wm protocol . WM_DELETE_WINDOW closeApp
 }
 proc startSharing {} {
+    set ::startupJob {}
     if {[catch {
         set ::sharedFolder [defaultFolder]
         set ::folderLabel [file nativename $::sharedFolder]
         set local [native start shared 127.0.0.1 $::sharedFolder]
+        .panel.change state !disabled
         startTunnel $local
-        buildUi
     } reason]} {startupError $reason}
 }
-# Tests source the same component, then supply a temporary local session.
-if {![info exists ::qropenTestMode]} {after 0 startSharing}
+proc openApp {} {
+    buildUi
+    tk::PlaceWindow . center
+    update idletasks
+    # Return to the GUI loop so Windows can paint before touching the default
+    # folder, starting the server or spawning cloudflared.
+    set ::startupJob [after 50 startSharing]
+}
+# Tests source the same component, then supply an isolated local session.
+if {![info exists ::qropenTestMode]} {openApp}

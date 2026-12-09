@@ -66,6 +66,41 @@ function Close-Trial([object] $Trial) {
     }
 }
 
+function Run-DelayedStartup {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $process = Start-Process -FilePath $Installed -WorkingDirectory $installedBin -PassThru
+    try {
+        $window = [IntPtr]::Zero
+        while ($window -eq [IntPtr]::Zero -and $clock.ElapsedMilliseconds -lt 2500) {
+            $candidate = [QrOpenWindows]::FindExactTitle('QrOpen')
+            if ($candidate -ne [IntPtr]::Zero -and [QrOpenWindows]::OwningProcess($candidate) -eq $process.Id) {
+                $window = $candidate
+                break
+            }
+            if ($process.HasExited) { throw 'QrOpen exited before opening its window.' }
+            Start-Sleep -Milliseconds 10
+        }
+        if ($window -eq [IntPtr]::Zero) { throw 'QrOpen did not open its window independently of the delayed helper.' }
+        $first = $clock.Elapsed.TotalMilliseconds
+        $ready = Wait-Ready $process
+        $qr = $clock.Elapsed.TotalMilliseconds
+        if ($window -ne $ready -or ($qr - $first) -lt 1500) {
+            throw 'The ready QR did not arrive later in the same window.'
+        }
+        return [ordered]@{
+            helper_delay_ms = 3500
+            first_visible_window_ms = [Math]::Round($first, 1)
+            painted_qr_ms = [Math]::Round($qr, 1)
+        }
+    } finally {
+        if ($window -ne [IntPtr]::Zero) {
+            Close-Trial ([pscustomobject]@{ Window = $window; Process = $process })
+        } elseif (!$process.HasExited) {
+            & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /PID $process.Id /T /F | Out-Null
+        }
+    }
+}
+
 function Summary([double[]] $Values) {
     $sorted = @($Values | Sort-Object)
     $middle = [int][Math]::Floor($sorted.Count / 2)
@@ -99,6 +134,9 @@ try {
             Close-Trial $trial
         }
     }
+    $env:QROPEN_FIXTURE_DELAY_MS = '3500'
+    try { $delayed = Run-DelayedStartup }
+    finally { Remove-Item Env:QROPEN_FIXTURE_DELAY_MS -ErrorAction SilentlyContinue }
     $report = [ordered]@{
         platform = (Get-CimInstance Win32_OperatingSystem).Caption
         cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
@@ -108,6 +146,7 @@ try {
         condition = 'Identical local fake tunnel process; no network tunnel or real files. Warm-cache AB/BA launches, one warmup per version. Nearest-rank p95.'
         original = (Summary $samples.original.ToArray())
         native = (Summary $samples.native.ToArray())
+        delayed_tunnel = $delayed
     }
     $report | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $Review 'startup-benchmark.json') -Encoding utf8
     $report | ConvertTo-Json -Depth 4 | Write-Host
