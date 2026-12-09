@@ -46,6 +46,7 @@ rename originalChooseDirectory tk_chooseDirectory
 check {[tunnelFailureKind {failed to request quick Tunnel: lookup api.trycloudflare.com: no such host}] eq "dns"}
 check {[tunnelFailureKind {Failed to dial a quic connection: timeout: no recent network activity}] eq "quic"}
 check {[tunnelFailureKind {quick tunnel provisioning failed with status 429}] eq "limited"}
+check {[tunnelFailureKind {failed to request quick Tunnel: Post timeout}] eq "service"}
 set retryPending 1
 set tunnelReason dns
 clearLink

@@ -132,7 +132,7 @@ proc tunnelFailureKind {line} {
     if {[regexp -nocase {status 429|too many requests|rate.limit} $line]} {return limited}
     if {[regexp -nocase {certificate verify|certificate signed|x509:|tls handshake} $line]} {return tls}
     if {[regexp -nocase {lookup .*no such host|lookup .*server misbehaving|lookup .*dial udp|could not resolve|failed to resolve|dns.*fail} $line]} {return dns}
-    if {[regexp -nocase {failed to dial.*quic|quic.*(timeout|no recent network activity)|registration.*(timed out|timeout)} $line]} {return quic}
+    if {[regexp -nocase {failed to dial.*\mquic\M|\mquic\M.*(timeout|no recent network activity)|registration.*(timed out|timeout)} $line]} {return quic}
     if {[regexp -nocase {7844|failed to dial to edge|connection refused|network is unreachable} $line]} {return network}
     if {[regexp -nocase {failed to request quick tunnel|quick tunnel provisioning failed} $line]} {return service}
     return {}
