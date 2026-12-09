@@ -2,11 +2,11 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="images/file-folder-white.png">
     <source media="(prefers-color-scheme: light)" srcset="images/file-folder.png">
-    <img src="images/file-folder.png" alt="QrOpen logo" width="88">
+    <img src="images/file-folder.png" alt="QR-OPEN logo" width="88">
   </picture>
 </p>
 
-<h1 align="center">QrOpen</h1>
+<h1 align="center">QR-OPEN</h1>
 
 <p align="center">
   Two-way file transfer between computers and smartphones.<br>
@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.10%2B-201d1d?style=flat-square&logo=python&logoColor=fdfcfc" alt="Python 3.10 or newer">
+  <img src="https://img.shields.io/badge/Native-C%20%2B%20Tcl%2FTk-201d1d?style=flat-square" alt="Native C and Tcl/Tk">
   <img src="https://img.shields.io/badge/OS-Windows%20%7C%20Linux-201d1d?style=flat-square" alt="Windows and Linux">
   <img src="https://img.shields.io/badge/transfer-Internet-201d1d?style=flat-square" alt="Internet transfer">
 </p>
@@ -53,21 +53,17 @@ Captured from QrOpen using a sample file and an iPhone-sized browser in a local 
 5. Download listed files or select files to send to the computer.
 6. Close QrOpen to stop the server.
 
+> The desktop window opens while Cloudflare connects. If the QR code does not appear because the tunnel failed, select **Retry connection**.
+
 ## `[$]` Installation
 
-### Windows — executable
+### Windows x64 — installer
 
-QrOpen requires `cloudflared` on the computer. Install it first:
+Download and run `QrOpen-Setup-x64.exe` from the [latest release](https://github.com/Bafioo/QrOpen/releases/latest). Setup installs QrOpen for your Windows user and bundles Tcl/Tk and `cloudflared`. No Python or separate Cloudflare installation is required.
 
-```powershell
-winget install --id Cloudflare.cloudflared
-```
+> The installer is not digitally signed. Windows SmartScreen may display a warning on first launch.
 
-Then download `QrOpen.exe` from the [latest release](https://github.com/Bafioo/QrOpen/releases/latest) and run it. Python and installation are not required.
-
-> The executable is not digitally signed. Windows SmartScreen may display a warning on first launch.
-
-### Windows — source code
+### Windows — Python reference from source
 
 Requires Python 3.10 or newer.
 
@@ -77,7 +73,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe .\Python\qropen.py
 ```
 
-### Linux — source code
+### Linux — Python reference from source
 
 Install Python, `venv`, Tk, and [`cloudflared`](https://developers.cloudflare.com/tunnel/downloads/). On Debian or Ubuntu:
 
@@ -114,35 +110,31 @@ Run tests from the project root:
 python -m unittest discover -s Python -p "test_*.py" -v
 ```
 
+To test the native transfer engine, run `make -C Native test` after installing the native build dependencies below.
+
 ## `[#]` Build
 
-PyInstaller creates a binary only for the operating system running the build. Build on Windows for an `.exe`, or on Linux for a Linux binary.
+On Debian or Ubuntu, install [`cloudflared`](https://developers.cloudflare.com/tunnel/downloads/) separately and build the C/Tcl/Tk app:
 
 ```bash
-python -m pip install pyinstaller
-cd FileExe
-python -m PyInstaller --clean QrOpen.spec
+sudo apt install build-essential git python3 pkg-config tcl8.6-dev tk8.6
+make -C Native deps
+make -C Native -j
+./Native/build/QrOpen
 ```
 
-Output:
-
-```text
-FileExe/dist/QrOpen.exe   # Windows
-FileExe/dist/QrOpen       # Linux
-```
+For Windows x64, the [native build workflow](.github/workflows/native-preview.yml) runs the installer smoke test before saving the setup executable. For a release, attach the tested `QrOpen-Setup-x64.exe` directly as the Windows asset, without the Actions ZIP or a separate portable executable.
 
 ## `[/]` Structure
 
 ```text
 QrOpen/
-├── Python/
-│   ├── qropen.py          # application and local server
+├── Python/                # reference implementation for comparisons
+│   ├── qropen.py          # original application and local server
 │   ├── test_qropen.py     # transfer and filename safety tests
 │   └── requirements.txt
-├── FileExe/
-│   └── QrOpen.spec        # PyInstaller configuration
 ├── images/                # Windows and GUI icons
-├── DESIGN.md              # visual guidelines
+├── Native/                # C transfer engine, Tcl/Tk UI, and Windows installer
 ├── README.md
 └── .gitignore
 ```

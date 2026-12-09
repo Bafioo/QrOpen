@@ -1,0 +1,103 @@
+name: Native build
+on:
+  push:
+    branches: [main]
+    paths: ['Native/**', '.github/workflows/native-preview.yml', 'images/file-folder*.png', 'images/file-folder.ico', 'images/qropen-pixel-app.png']
+  pull_request:
+    branches: [main]
+    paths: ['Native/**', '.github/workflows/native-preview.yml', 'images/file-folder*.png', 'images/file-folder.ico', 'images/qropen-pixel-app.png']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo apt-get update && sudo apt-get install -y tcl8.6-dev tk8.6 xvfb xauth
+      - working-directory: Native
+        run: |
+          make deps
+          make -j2 all test
+          xvfb-run -a build/driver tests/gui.tcl
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: msys2 {0}
+        working-directory: Native
+    steps:
+      - uses: actions/checkout@v6
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-python mingw-w64-ucrt-x86_64-tcl
+            mingw-w64-ucrt-x86_64-tk mingw-w64-ucrt-x86_64-zlib
+      - run: |
+          make deps
+          make -j2 all test
+          build/driver.exe tests/gui.tcl
+          strip build/QrOpen.exe
+          python windows_zip.py build/QrOpen.exe /ucrt64 build/QrOpen-native-win64.zip
+          gcc -Os -Wall -Wextra -Werror installer/tunnel_fixture.c -o build/cloudflared.exe
+      - name: Build the per-user Windows installer
+        shell: pwsh
+        run: ./installer/build.ps1
+      - name: Download the published Windows baseline and check its digest
+        shell: pwsh
+        run: ./installer/baseline.ps1
+      - name: Install, benchmark and record the native app, then uninstall
+        shell: pwsh
+        run: ./installer/smoke.ps1
+      - uses: actions/upload-artifact@v6
+        with:
+          name: QrOpen-Windows-Installer
+          path: Native/build/installer/QrOpen-Setup-x64.exe
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v6
+        with:
+          name: QrOpen-Windows-Screenshots
+          path: |
+            Native/build/review/*.png
+            Native/build/review/startup-benchmark.json
+            Native/build/review/live-tunnel.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        with:
+          name: QrOpen-Windows-Recording-Frames
+          path: |
+            Native/build/startup-frames/frame*.png
+            Native/build/startup-frames/startup.ffconcat
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: QrOpen-Installer-Diagnostics
+          path: |
+            Native/build/install-smoke.log
+            Native/build/review/*.png
+          if-no-files-found: ignore
+  video:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: QrOpen-Windows-Recording-Frames
+          path: startup-frames
+      - name: Encode the actual timed Windows screen frames
+        run: |
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          cd startup-frames
+          ffmpeg -hide_banner -loglevel warning -safe 1 -i startup.ffconcat -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p" -an -fps_mode vfr -c:v libx264 -movflags +faststart ../qropen-startup-windows.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height:format=duration -of json ../qropen-startup-windows.mp4
+      - uses: actions/upload-artifact@v6
+        with:
+          name: QrOpen-Windows-Startup-Video
+          path: qropen-startup-windows.mp4
+          if-no-files-found: error

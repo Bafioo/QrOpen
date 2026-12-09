@@ -1,0 +1,6 @@
+*{box-sizing:border-box}body{margin:0;background:#faf9f7;color:#201d1d;font:16px/1.5 system-ui,sans-serif}
+main{max-width:38rem;margin:auto;padding:2rem 1.2rem}header{font:bold 1rem monospace}
+h1{font-size:1.55rem;margin:2rem 0 1rem}input,small,progress{display:block;width:100%;margin:.65rem 0}
+ul{list-style:none;padding:0}li{padding:.85rem 0;border-top:1px solid #ccc;overflow-wrap:anywhere}
+button,a{display:inline-block;padding:.65rem .85rem;color:inherit}button{font:inherit;cursor:pointer}
+a{padding-left:0}small{color:#504e4c}

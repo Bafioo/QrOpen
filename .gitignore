@@ -3,10 +3,12 @@ __pycache__/
 *.part
 .venv/
 venv/
-FileExe/build/
-FileExe/dist/
 *.log
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
+Native/build/
+
+# Local design reference
+/DESIGN.md
