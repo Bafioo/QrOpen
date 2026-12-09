@@ -27,7 +27,7 @@ deps:
 	$(PYTHON) dependencies.py $(BUILD)/deps
 $(BUILD):
 	mkdir -p $@
-$(BUILD)/assets.h: embed.py desktop.tcl mobile.html mobile.js mobile.css shared.html ../images/file-folder-white.png | $(BUILD)
+$(BUILD)/assets.h: embed.py brand.py desktop.tcl mobile.html mobile.js mobile.css shared.html ../images/qropen-pixel-app.png | $(BUILD)
 	$(PYTHON) embed.py $@
 $(BUILD)/civetweb.o: $(CIVET)/src/civetweb.c | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -DSOCKET_TIMEOUT_QUANTUM=100 -DNO_SSL -DNO_CGI -DNO_FILES -c $< -o $@

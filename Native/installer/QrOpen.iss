@@ -29,8 +29,8 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Source: "..\build\installer-payload\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\QrOpen"; Filename: "{app}\bin\QrOpen.exe"; WorkingDir: "{app}"
-Name: "{autodesktop}\QrOpen"; Filename: "{app}\bin\QrOpen.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\QrOpen"; Filename: "{app}\bin\QrOpen.exe"; WorkingDir: "{app}"; IconFilename: "{app}\bin\QrOpen.exe"
+Name: "{autodesktop}\QrOpen"; Filename: "{app}\bin\QrOpen.exe"; WorkingDir: "{app}"; IconFilename: "{app}\bin\QrOpen.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\bin\QrOpen.exe"; Description: "Launch QrOpen"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent

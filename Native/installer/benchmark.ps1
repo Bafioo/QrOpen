@@ -22,9 +22,9 @@ New-Item -ItemType Directory -Force -Path (Join-Path $fixtureHome 'Desktop'),$fr
     Set-Content -LiteralPath (Join-Path $fixtureHome 'Desktop\demo.txt') -Encoding ascii
 Copy-Item -LiteralPath $fixture -Destination (Join-Path $baselineDir 'cloudflared.exe')
 
-function Wait-Ready([Diagnostics.Process] $Process) {
+function Wait-Ready([Diagnostics.Process] $Process, [string] $Title = "QR-OPEN") {
     for ($i = 0; $i -lt 1000; $i++) {
-        $window = [QrOpenWindows]::FindExactTitle('QrOpen')
+        $window = [QrOpenWindows]::FindExactTitle($Title)
         if ($window -ne [IntPtr]::Zero) {
             $r = [QrOpenWindows+Rect]::new()
             if ([QrOpenWindows]::GetWindowRect($window, [ref]$r) -and
@@ -45,7 +45,8 @@ function Run-Trial([string] $Exe, [string] $Screenshot) {
     $startTicks = [Diagnostics.Stopwatch]::GetTimestamp()
     $process = Start-Process -FilePath $Exe -WorkingDirectory (Split-Path -Parent $Exe) -PassThru
     try {
-        $window = Wait-Ready $process
+        $title = if ($Exe -eq $baseline) { "QrOpen" } else { "QR-OPEN" }
+        $window = Wait-Ready $process $title
         $ready = $clock.Elapsed.TotalMilliseconds
         $rect = [QrOpenWindows]::PaintedBounds($window)
         if ($rect.Right -le $rect.Left) { throw 'Unable to measure the ready QrOpen window.' }
@@ -72,7 +73,7 @@ function Run-DelayedStartup {
     try {
         $window = [IntPtr]::Zero
         while ($window -eq [IntPtr]::Zero -and $clock.ElapsedMilliseconds -lt 2500) {
-            $candidate = [QrOpenWindows]::FindExactTitle('QrOpen')
+            $candidate = [QrOpenWindows]::FindExactTitle('QR-OPEN')
             if ($candidate -ne [IntPtr]::Zero -and [QrOpenWindows]::OwningProcess($candidate) -eq $process.Id) {
                 $window = $candidate
                 break

@@ -1,0 +1,78 @@
+"""One pixel grid for the QrOpen wordmark and folder mark."""
+from pathlib import Path
+import re
+
+# Design B: four scanner corners around a tabbed pixel folder.
+FOLDER = (
+    "0000000000000000",
+    "0111100000011110",
+    "0100000000000010",
+    "0100000000000010",
+    "0100111000000010",
+    "0000111100000000",
+    "0000111111110000",
+    "0000100000010000",
+    "0000100000010000",
+    "0000100000010000",
+    "0000100000010000",
+    "0100111111110010",
+    "0100000000000010",
+    "0100000000000010",
+    "0111100000011110",
+    "0000000000000000",
+)
+
+
+def pixels(rows):
+    for y, row in enumerate(rows):
+        for x, bit in enumerate(row):
+            if bit == "1":
+                yield x, y
+
+
+def svg(rows, label, css):
+    path = "".join(f"M{x} {y}h1v1h-1z" for x, y in pixels(rows))
+    return (f'<svg class="{css}" viewBox="0 0 {len(rows[0])} {len(rows)}" '
+            f'{label} shape-rendering="crispEdges"><path fill="currentColor" d="{path}"/></svg>')
+
+
+def browser_brand():
+    text = Path(__file__).with_name("desktop.tcl").read_text(encoding="utf-8")
+    grid = re.search(r"^set qropenWordmark \{\n(.*?)^\}", text, re.M | re.S)
+    glyphs = re.findall(r"\{([01]{5}(?: [01]{5}){4})\}", grid.group(1))
+    if len(glyphs) != 7:
+        raise ValueError("QR-OPEN wordmark must contain seven 5x5 glyphs")
+    rows = ["0".join(glyph.split()[y] for glyph in glyphs) for y in range(5)]
+    return (svg(FOLDER, 'aria-hidden="true"', "pixel-logo")
+            + svg(rows, 'role="img" aria-label="QR-OPEN"', "pixel-wordmark"))
+
+
+def write_icons():
+    from PIL import Image, ImageDraw
+
+    root = Path(__file__).resolve().parent.parent / "images"
+    ink = (32, 29, 29, 255)
+    cream = (253, 252, 252, 255)
+
+    def icon(color, badge=False):
+        canvas = Image.new("RGBA", (16, 16))
+        draw = ImageDraw.Draw(canvas)
+        if badge:
+            draw.rectangle((0, 0, 15, 15), fill=ink)
+        for xy in pixels(FOLDER):
+            draw.point(xy, fill=color)
+        return canvas
+
+    for name, color in (("file-folder.png", ink), ("file-folder-white.png", cream)):
+        icon(color).resize((512, 512), Image.Resampling.NEAREST).save(root / name)
+    app = icon(cream, badge=True)
+    app.resize((512, 512), Image.Resampling.NEAREST).save(root / "qropen-pixel-app.png")
+    sizes = [16, 24, 32, 48, 64, 128, 256]
+    app.resize((256, 256), Image.Resampling.NEAREST).save(
+        root / "file-folder.ico", sizes=[(i, i) for i in sizes],
+        append_images=[app.resize((i, i), Image.Resampling.NEAREST) for i in sizes[:-1]],
+    )
+
+
+if __name__ == "__main__":
+    write_icons()

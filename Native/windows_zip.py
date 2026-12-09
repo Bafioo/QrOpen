@@ -24,5 +24,5 @@ with zipfile.ZipFile(args.output, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.write(path, "QrOpen/notices/" + path.name)
     archive.writestr("QrOpen/START-HERE.txt",
         "Extract the complete folder, then open bin/QrOpen.exe.\n"
-        "Select Send files or Receive files. Scan the QR code on your phone.\n"
-        "Trusted Wi-Fi uses local HTTP. Internet mode requires cloudflared on PATH.\n")
+        "Scan the QR code on your phone to send or receive files.\n"
+        "The standalone ZIP needs cloudflared on PATH. The Windows installer bundles it.\n")

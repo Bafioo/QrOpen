@@ -18,7 +18,7 @@ public static class QrOpenCapture {
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("dwmapi.dll")] private static extern uint DwmGetWindowAttribute(IntPtr hwnd, uint attr, out Rect rect, int size);
     public static Rect CurrentWindow() {
-        IntPtr hwnd = FindWindow(null, "QrOpen");
+        IntPtr hwnd = FindWindow(null, "QR-OPEN");
         Rect bounds;
         if (hwnd != IntPtr.Zero && IsWindowVisible(hwnd)
             && DwmGetWindowAttribute(hwnd, 9, out bounds, Marshal.SizeOf(typeof(Rect))) == 0) return bounds;

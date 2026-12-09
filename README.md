@@ -2,11 +2,11 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="images/file-folder-white.png">
     <source media="(prefers-color-scheme: light)" srcset="images/file-folder.png">
-    <img src="images/file-folder.png" alt="QrOpen logo" width="88">
+    <img src="images/file-folder.png" alt="QR-OPEN logo" width="88">
   </picture>
 </p>
 
-<h1 align="center">QrOpen</h1>
+<h1 align="center">QR-OPEN</h1>
 
 <p align="center">Two-way file transfer between computers and phones. No phone app or account required.</p>
 

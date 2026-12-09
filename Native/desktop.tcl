@@ -1,5 +1,5 @@
-# Match the Python edition's desktop window; keep the transfer backend native.
-wm title . QrOpen
+# Private desktop theme preview; keep the transfer workflow unchanged.
+wm title . QR-OPEN
 wm resizable . 0 0
 wm withdraw .
 
@@ -27,7 +27,7 @@ proc changeFolder {} {
     set chosen [tk_chooseDirectory -mustexist 1 -initialdir $::sharedFolder]
     if {$chosen eq ""} return
     if {[catch {native folder $chosen} reason]} {
-        tk_messageBox -type ok -icon error -title QrOpen -message $reason
+        tk_messageBox -type ok -icon error -title QR-OPEN -message $reason
         return
     }
     set ::sharedFolder $chosen
@@ -83,7 +83,7 @@ proc startupError {reason} {
     stopSharing
     clearLink
     .panel.scan configure -text $reason
-    .panel.status configure -text {[!] no active tunnel}
+    .panel.status configure -text {[!] no active tunnel} -style Status.TLabel
     .panel.change state disabled
     set ::actionText "Retry connection"
     set ::action startSharing
@@ -124,7 +124,7 @@ proc showLink {publicUrl} {
     set rendered 1
     .panel.scan configure -text "Scan with your phone"
     .panel.link configure -cursor hand2 -takefocus 1
-    .panel.status configure -text {[x] secure tunnel active}
+    .panel.status configure -text {[x] secure tunnel active} -style Status.TLabel
 }
 # Categorize only known messages. Never display or save raw helper output:
 # it can include a live URL, system paths, IPs, or configuration details.
@@ -147,7 +147,7 @@ proc tunnelEnded {state} {
         set retryPending 1
         set protocol [expr {$tunnelReason eq "quic" ? "http2" : "auto"}]
         .panel.scan configure -text "Reconnecting..."
-        .panel.status configure -text {[ ] retrying secure tunnel}
+        .panel.status configure -text {[ ] retrying secure tunnel} -style Status.TLabel
         set ::startupJob [after 800 [list launchTunnel $protocol]]
         return
     }
@@ -230,64 +230,136 @@ proc startTunnel {local} {
     set ::retryPending 0
     launchTunnel auto
 }
+proc monoFamily {} {
+    set installed [font families]
+    foreach family {{Berkeley Mono} {IBM Plex Mono} Menlo Monaco Consolas {Liberation Mono} {Courier New}} {
+        if {[lsearch -nocase -exact $installed $family] >= 0} {return $family}
+    }
+    return Courier
+}
+proc buttonPlate {name fill border} {
+    # Flat, four-pixel corners; the center of this nine-slice image stretches.
+    image create photo $name -width 12 -height 12
+    foreach {y lo hi} {0 4 8 1 2 10 2 1 11 3 1 11 4 0 12 5 0 12 6 0 12 7 0 12 8 1 11 9 1 11 10 2 10 11 4 8} {
+        $name put $border -to $lo $y $hi [expr {$y + 1}]
+        if {$y > 0 && $y < 11} {
+            $name put $fill -to [expr {$lo + 1}] $y [expr {$hi - 1}] [expr {$y + 1}]
+        }
+    }
+}
+set qropenWordmark {
+    {01110 10001 10101 10010 01101}
+    {11110 10001 11110 10100 10010}
+    {00000 00000 01110 00000 00000}
+    {01110 10001 10001 10001 01110}
+    {11110 10001 11110 10000 10000}
+    {11111 10000 11110 10000 11111}
+    {10001 11001 10101 10011 10001}
+}
+proc blockWordmark {c color} {
+    # A five-row block wordmark, not a new icon or an image asset.
+    set x 0
+    foreach glyph $::qropenWordmark {
+        set y 0
+        foreach line $glyph {
+            set u $x
+            foreach pixel [split $line {}] {
+                if {$pixel} {$c create rectangle $u $y [expr {$u + 4}] [expr {$y + 4}] -outline {} -fill $color}
+                incr u 4
+            }
+            incr y 4
+        }
+        incr x 24
+    }
+}
 proc buildUi {} {
-    set canvas "#fdfcfc"
+    # Desktop adaptation of main's DESIGN.md palette and terminal hierarchy.
+    set bg "#fdfcfc"
     set ink "#201d1d"
+    set deep "#0f0000"
+    set prompt "#302c2c"
+    set body "#424245"
     set muted "#646262"
-    set hairline "#dedada"
-    set mono Consolas
-    . configure -background $canvas
+    set hairline "#e0dcdc"
+    set mono [monoFamily]
+    . configure -background $bg
 
     ttk::style theme use clam
-    ttk::style configure Main.TFrame -background $canvas
-    ttk::style configure Hero.TFrame -background $ink
+    ttk::style configure Main.TFrame -background $bg
+    ttk::style configure Kicker.TLabel -background $bg -foreground $ink -font [list $mono 9 bold]
+    ttk::style configure Hint.TLabel -background $bg -foreground $muted -font [list $mono 9]
+    ttk::style configure Body.TLabel -background $bg -foreground $ink -font [list $mono 13 bold]
+    ttk::style configure Link.TLabel -background $bg -foreground $ink -font [list $mono 9 underline]
+    ttk::style configure Folder.TLabel -background $bg -foreground $body -font [list $mono 10]
+    ttk::style configure Status.TLabel -background $bg -foreground $muted -font [list $mono 9]
     ttk::style configure Rule.TSeparator -background $hairline
-    ttk::style configure Title.TLabel -background $canvas -foreground $ink -font [list $mono 24 bold]
-    ttk::style configure Body.TLabel -background $canvas -foreground "#424245" -font [list $mono 10]
-    ttk::style configure Meta.TLabel -background $canvas -foreground $muted -font [list $mono 9]
-    ttk::style configure Link.TLabel -background $canvas -foreground $ink -font [list $mono 9 underline]
-    ttk::style configure Primary.TButton -background $ink -foreground $canvas -borderwidth 0 -padding {18 9} -font [list $mono 10 bold]
-    ttk::style map Primary.TButton -background {pressed #0f0000 active #302c2c}
-    ttk::style configure Secondary.TButton -background $canvas -foreground $ink -bordercolor "#646262" -borderwidth 1 -padding {18 8} -font [list $mono 10]
-    ttk::style map Secondary.TButton -background {pressed #f1eeee active #f8f7f7}
+
+    buttonPlate primaryPlate $ink $ink
+    buttonPlate pressedPlate $deep $deep
+    buttonPlate outlinePlate $bg $muted
+    buttonPlate outlinePressed "#f1eeee" $muted
+    buttonPlate disabledPlate "#f1eeee" "#f1eeee"
+    foreach {kind normal pressed} {Primary primaryPlate pressedPlate Secondary outlinePlate outlinePressed} {
+        ttk::style element create ${kind}.plate image [list $normal disabled disabledPlate pressed $pressed] -border 5 -sticky nswe
+        ttk::style layout ${kind}.TButton [list ${kind}.plate -sticky nswe -children {
+            Button.focus -sticky nswe -children {
+                Button.padding -sticky nswe -children {Button.label -sticky nswe}
+            }
+        }]
+        ttk::style configure ${kind}.TButton -padding {16 9} -font [list $mono 10 bold] -focusthickness 1
+        ttk::style map ${kind}.TButton -foreground {disabled #746f6f}
+    }
+    ttk::style configure Primary.TButton -foreground $bg -focuscolor "#a9a2a2"
+    ttk::style configure Secondary.TButton -foreground $ink -focuscolor $ink
 
     image create photo windowIcon -data [native logo] -format png
     wm iconphoto . -default windowIcon
     image create photo qrImage -width 244 -height 244
-    qrImage put $canvas -to 0 0 244 244
+    qrImage put $bg -to 0 0 244 244
 
-    ttk::frame .panel -padding {28 24} -style Main.TFrame
-    grid .panel
-    grid columnconfigure .panel {0 1} -weight 1 -uniform actions
-    ttk::label .panel.title -text QROPEN -style Title.TLabel -anchor center
-    grid .panel.title -row 0 -column 0 -columnspan 2 -sticky ew
-    ttk::label .panel.subtitle -text {[ INTERNET FILE TRANSFER ]} -style Meta.TLabel -anchor center
-    grid .panel.subtitle -row 1 -column 0 -columnspan 2 -sticky ew -pady {0 18}
+    ttk::frame .panel -padding {24 20 24 16} -style Main.TFrame
+    grid .panel -sticky nsew
+    grid columnconfigure .panel {0 1} -weight 1 -uniform buttons
+    canvas .panel.wordmark -width 164 -height 20 -background $bg -highlightthickness 0
+    blockWordmark .panel.wordmark $ink
+    grid .panel.wordmark -row 0 -column 0 -columnspan 2
+    ttk::label .panel.kicker -text {[ INTERNET FILE TRANSFER ]} -style Hint.TLabel
+    grid .panel.kicker -row 1 -column 0 -columnspan 2 -pady {6 0}
+    ttk::separator .panel.top -style Rule.TSeparator
+    grid .panel.top -row 2 -column 0 -columnspan 2 -sticky ew -pady {8 12}
 
-    ttk::frame .panel.hero -padding 22 -style Hero.TFrame
-    grid .panel.hero -row 2 -column 0 -columnspan 2
-    ttk::label .panel.hero.qr -image qrImage -background $canvas
-    grid .panel.hero.qr
+    canvas .panel.hero -width 392 -height 326 -background $ink -highlightthickness 0
+    grid .panel.hero -row 3 -column 0 -columnspan 2 -pady {0 14}
+    .panel.hero create rectangle 12 12 380 36 -outline {} -fill $prompt
+    .panel.hero create text 24 24 -anchor w -text {> qr-open share} -fill $bg -font [list $mono 9 bold]
+    .panel.hero create text 370 24 -anchor e -text {[ HTTPS ]} -fill $bg -font [list $mono 9]
+    .panel.hero create rectangle 66 44 326 304 -fill $bg -outline {}
+    label .panel.hero.qr -image qrImage -background $bg -borderwidth 0 -highlightthickness 0
+    .panel.hero create window 196 174 -window .panel.hero.qr
+    .panel.hero create text 196 314 -text {PC <-> PHONE} -fill "#d3cdcd" -font [list $mono 8]
 
-    ttk::label .panel.scan -text "Connecting..." -style Body.TLabel -anchor center -justify center -wraplength 285
-    grid .panel.scan -row 3 -column 0 -columnspan 2 -sticky ew -pady {18 4}
-    ttk::label .panel.link -textvariable actionText -style Link.TLabel -anchor center -justify center -wraplength 300 -takefocus 0
-    grid .panel.link -row 4 -column 0 -columnspan 2 -sticky ew
+    ttk::label .panel.scan -text "Connecting..." -style Body.TLabel -anchor center -justify center -wraplength 378
+    grid .panel.scan -row 4 -column 0 -columnspan 2 -sticky ew
+    ttk::label .panel.hint -text "Send or receive files from the same link." -style Hint.TLabel -anchor center
+    grid .panel.hint -row 5 -column 0 -columnspan 2 -sticky ew -pady {3 6}
+    ttk::label .panel.link -textvariable actionText -style Link.TLabel -anchor center -justify center -wraplength 376 -takefocus 0
+    grid .panel.link -row 6 -column 0 -columnspan 2 -sticky ew
     bind .panel.link <Button-1> activateLink
     bind .panel.link <Return> activateLink
+    bind .panel.link <space> activateLink
 
     ttk::separator .panel.rule -style Rule.TSeparator
-    grid .panel.rule -row 5 -column 0 -columnspan 2 -sticky ew -pady 18
-    ttk::label .panel.folderHeading -text {[+] SHARED FOLDER} -style Meta.TLabel -anchor center
-    grid .panel.folderHeading -row 6 -column 0 -columnspan 2 -sticky ew
-    ttk::label .panel.folder -textvariable folderLabel -width 40 -style Body.TLabel -anchor center
-    grid .panel.folder -row 7 -column 0 -columnspan 2 -sticky ew -pady {4 16}
+    grid .panel.rule -row 7 -column 0 -columnspan 2 -sticky ew -pady {12 10}
+    ttk::label .panel.folderHeading -text {[+] SHARED FOLDER} -style Kicker.TLabel
+    grid .panel.folderHeading -row 8 -column 0 -columnspan 2 -sticky w
+    ttk::label .panel.folder -textvariable folderLabel -style Folder.TLabel -anchor w -wraplength 376
+    grid .panel.folder -row 9 -column 0 -columnspan 2 -sticky w -pady {3 12}
     ttk::button .panel.change -text "Change folder" -command changeFolder -style Primary.TButton -state disabled
-    grid .panel.change -row 8 -column 0 -sticky ew -padx {0 4}
+    grid .panel.change -row 10 -column 0 -sticky ew -padx {0 4}
     ttk::button .panel.close -text Close -command closeApp -style Secondary.TButton
-    grid .panel.close -row 8 -column 1 -sticky ew -padx {4 0}
-    ttk::label .panel.status -text {[ ] starting secure tunnel} -style Meta.TLabel -anchor center
-    grid .panel.status -row 9 -column 0 -columnspan 2 -sticky ew -pady {18 0}
+    grid .panel.close -row 10 -column 1 -sticky ew -padx {4 0}
+    ttk::label .panel.status -text {[ ] starting secure tunnel} -style Status.TLabel -anchor center
+    grid .panel.status -row 11 -column 0 -columnspan 2 -sticky ew -pady {10 0}
     wm protocol . WM_DELETE_WINDOW closeApp
 }
 proc startSharing {} {
@@ -295,7 +367,7 @@ proc startSharing {} {
     if {[catch {
         clearLink
         .panel.scan configure -text "Connecting..."
-        .panel.status configure -text {[ ] starting secure tunnel}
+        .panel.status configure -text {[ ] starting secure tunnel} -style Status.TLabel
         if {$::sharedFolder eq ""} {set ::sharedFolder [defaultFolder]}
         set ::folderLabel [file nativename $::sharedFolder]
         set local [native start shared 127.0.0.1 $::sharedFolder]
