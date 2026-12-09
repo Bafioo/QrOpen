@@ -21,10 +21,9 @@ proc startTunnel {local} {
 }
 # The window is visible before a server or tunnel begins.
 openApp
-update idletasks
-check {![info exists local] && [wm state .] eq "normal" && [winfo ismapped .panel.hero]}
+check {![info exists local] && !$rendered}
 check {[.panel.change instate disabled] && [.panel.close instate !disabled]}
-after 250 {if {![info exists ::local]} {set ::local {}}}
+after 2000 {if {![info exists ::local]} {set ::local {}}}
 vwait local
 check {$local ne "" && [.panel.change instate !disabled]}
 showLink $local

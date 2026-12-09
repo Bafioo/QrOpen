@@ -218,13 +218,16 @@ proc startSharing {} {
         startTunnel $local
     } reason]} {startupError $reason}
 }
+proc queueSharing {} {
+    bind .panel.hero <Map> {}
+    # Let the visible window paint before touching the default folder,
+    # starting the server or spawning cloudflared.
+    set ::startupJob [after 50 startSharing]
+}
 proc openApp {} {
     buildUi
+    bind .panel.hero <Map> queueSharing
     tk::PlaceWindow . center
-    update idletasks
-    # Return to the GUI loop so Windows can paint before touching the default
-    # folder, starting the server or spawning cloudflared.
-    set ::startupJob [after 50 startSharing]
 }
 # Tests source the same component, then supply an isolated local session.
 if {![info exists ::qropenTestMode]} {openApp}
