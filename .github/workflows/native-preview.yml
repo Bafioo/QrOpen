@@ -53,6 +53,9 @@ jobs:
       - name: Install, benchmark and record the native app, then uninstall
         shell: pwsh
         run: ./installer/smoke.ps1
+      - name: Verify the desktop and Start shortcuts after a Windows upgrade
+        shell: pwsh
+        run: ./installer/shortcut-upgrade.ps1
       - uses: actions/upload-artifact@v6
         with:
           name: QrOpen-Windows-Installer
