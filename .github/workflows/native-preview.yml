@@ -1,8 +1,8 @@
 name: Native preview
 on:
   push:
-    branches: [feature/native-installer]
-    paths: ['Native/**', '.github/workflows/native-preview.yml', 'images/file-folder.png', 'images/file-folder.ico']
+    branches: [main, feature/native-installer]
+    paths: ['Native/**', '.github/workflows/native-preview.yml', 'images/file-folder*.png', 'images/file-folder.ico', 'images/qropen-pixel-app.png']
   workflow_dispatch:
 permissions:
   contents: read
@@ -44,18 +44,18 @@ jobs:
       - name: Build the per-user Windows installer
         shell: pwsh
         run: ./installer/build.ps1
-      - uses: actions/upload-artifact@v6
-        with:
-          name: QrOpen-Windows-Installer
-          path: Native/build/installer/QrOpen-Setup-x64.exe
-          if-no-files-found: error
-          compression-level: 0
       - name: Download the published Windows baseline and check its digest
         shell: pwsh
         run: ./installer/baseline.ps1
       - name: Install, benchmark and record the native app, then uninstall
         shell: pwsh
         run: ./installer/smoke.ps1
+      - uses: actions/upload-artifact@v6
+        with:
+          name: QrOpen-Windows-Installer
+          path: Native/build/installer/QrOpen-Setup-x64.exe
+          if-no-files-found: error
+          compression-level: 0
       - uses: actions/upload-artifact@v6
         with:
           name: QrOpen-Windows-Screenshots

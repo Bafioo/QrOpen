@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.10%2B-201d1d?style=flat-square&logo=python&logoColor=fdfcfc" alt="Python 3.10 or newer">
+  <img src="https://img.shields.io/badge/Native-C%20%2B%20Tcl%2FTk-201d1d?style=flat-square" alt="Native C and Tcl/Tk">
   <img src="https://img.shields.io/badge/OS-Windows%20%7C%20Linux-201d1d?style=flat-square" alt="Windows and Linux">
   <img src="https://img.shields.io/badge/transfer-Internet-201d1d?style=flat-square" alt="Internet transfer">
 </p>
@@ -57,23 +57,15 @@ Captured from QrOpen using a sample file and an iPhone-sized browser in a local 
 
 ## `[$]` Installation
 
-### Windows x64 — native preview installer
+### Windows x64 — installer
 
-Open a successful [Native preview run](https://github.com/Bafioo/QrOpen/actions/workflows/native-preview.yml?query=branch%3Afeature%2Fnative-installer), download the **QrOpen-Windows-Installer** artifact, and run `QrOpen-Setup-x64.exe` from the extracted archive. Setup installs QrOpen for your Windows user and bundles Tcl/Tk and `cloudflared`. No Python or separate Cloudflare installation is required. This preview is unsigned. The latest stable release remains the Python edition.
+Download and run `QrOpen-Setup-x64.exe` from [Releases](https://github.com/Bafioo/QrOpen/releases) once the native version is published. Setup installs QrOpen for your Windows user and bundles Tcl/Tk and `cloudflared`. No Python or separate Cloudflare installation is required.
 
-### Windows — executable
+For this branch before release, download **QrOpen-Windows-Installer** from a successful [Windows build](https://github.com/Bafioo/QrOpen/actions/workflows/native-preview.yml?query=branch%3Afeature%2Fnative-installer) and extract the same setup executable. [v1.1.0](https://github.com/Bafioo/QrOpen/releases/tag/v1.1.0) is the existing Python release and still requires a separate `cloudflared` installation.
 
-QrOpen requires `cloudflared` on the computer. Install it first:
+> The installer is not digitally signed. Windows SmartScreen may display a warning on first launch.
 
-```powershell
-winget install --id Cloudflare.cloudflared
-```
-
-Then download `QrOpen.exe` from the [latest release](https://github.com/Bafioo/QrOpen/releases/latest) and run it. Python and installation are not required.
-
-> The executable is not digitally signed. Windows SmartScreen may display a warning on first launch.
-
-### Windows — source code
+### Windows — Python reference from source
 
 Requires Python 3.10 or newer.
 
@@ -83,7 +75,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe .\Python\qropen.py
 ```
 
-### Linux — source code
+### Linux — Python reference from source
 
 Install Python, `venv`, Tk, and [`cloudflared`](https://developers.cloudflare.com/tunnel/downloads/). On Debian or Ubuntu:
 
@@ -124,24 +116,7 @@ To test the native transfer engine, run `make -C Native test` after installing t
 
 ## `[#]` Build
 
-PyInstaller creates a binary only for the operating system running the build. Build on Windows for an `.exe`, or on Linux for a Linux binary.
-
-```bash
-python -m pip install pyinstaller
-cd FileExe
-python -m PyInstaller --clean QrOpen.spec
-```
-
-Output:
-
-```text
-FileExe/dist/QrOpen.exe   # Windows
-FileExe/dist/QrOpen       # Linux
-```
-
-### Native preview
-
-On Debian or Ubuntu, install `cloudflared` separately and build the C/Tcl/Tk app:
+On Debian or Ubuntu, install [`cloudflared`](https://developers.cloudflare.com/tunnel/downloads/) separately and build the C/Tcl/Tk app:
 
 ```bash
 sudo apt install build-essential git python3 pkg-config tcl8.6-dev tk8.6
@@ -150,18 +125,16 @@ make -C Native -j
 ./Native/build/QrOpen
 ```
 
-For the Windows x64 build and installer, see the [Native preview workflow](.github/workflows/native-preview.yml).
+For Windows x64, the [native build workflow](.github/workflows/native-preview.yml) runs the installer smoke test before saving the setup executable. For a release, attach the tested `QrOpen-Setup-x64.exe` directly as the Windows asset, without the Actions ZIP or a separate portable executable.
 
 ## `[/]` Structure
 
 ```text
 QrOpen/
-├── Python/
-│   ├── qropen.py          # application and local server
+├── Python/                # reference implementation for comparisons
+│   ├── qropen.py          # original application and local server
 │   ├── test_qropen.py     # transfer and filename safety tests
 │   └── requirements.txt
-├── FileExe/
-│   └── QrOpen.spec        # PyInstaller configuration
 ├── images/                # Windows and GUI icons
 ├── Native/                # C transfer engine, Tcl/Tk UI, and Windows installer
 ├── README.md
