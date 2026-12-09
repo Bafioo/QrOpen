@@ -199,6 +199,15 @@ if ($LASTEXITCODE -ne 0 -or $helperInfo -notmatch 'cloudflared version') {
 # Verify the real bundled helper before putting the deterministic local fixture in its place.
 & (Join-Path $PSScriptRoot 'benchmark.ps1') -Installed $installed -Build $build -Review $preview
 
+# Best-effort live check; keep deterministic regression tests independent of Cloudflare.
+try {
+    $live = & (Join-Path $PSScriptRoot 'live-tunnel.ps1') -Helper $helper
+    Write-Host $live
+    $live | Set-Content -LiteralPath (Join-Path $preview 'live-tunnel.txt') -Encoding utf8
+} catch {
+    Write-Host 'The optional live Cloudflare probe could not run.'
+}
+
 $run = Start-Process -FilePath $uninstall -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
 if ($run.ExitCode -ne 0 -or (Test-Path -LiteralPath $installed) -or (Test-Path -LiteralPath $shortcut)) {
     throw 'Silent uninstall did not remove the application and its shortcut.'

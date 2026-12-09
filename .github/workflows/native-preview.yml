@@ -62,6 +62,7 @@ jobs:
           path: |
             Native/build/review/*.png
             Native/build/review/startup-benchmark.json
+            Native/build/review/live-tunnel.txt
           if-no-files-found: error
       - uses: actions/upload-artifact@v6
         with:

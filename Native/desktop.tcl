@@ -12,6 +12,10 @@ set registered 0
 set sharedFolder {}
 set folderLabel {}
 set rendered 0
+set actionText {}
+set action commandNone
+set tunnelReason {}
+set retryPending 0
 
 proc defaultFolder {} {
     set home [file normalize ~]
@@ -29,6 +33,10 @@ proc changeFolder {} {
     set ::sharedFolder $chosen
     set ::folderLabel [file nativename $chosen]
 }
+proc commandNone {} {}
+proc activateLink {} {
+    $::action
+}
 proc openLink {} {
     if {$::link eq ""} return
     if {$::tcl_platform(platform) eq "windows"} {
@@ -38,13 +46,12 @@ proc openLink {} {
     }
     catch {exec $browser $::link &}
 }
-proc stopSharing {} {
-    global channel timer startupJob link
-    if {$startupJob ne ""} {after cancel $startupJob; set startupJob {}}
+proc stopTunnel {{terminate 1}} {
+    global channel timer
     if {$timer ne ""} {after cancel $timer; set timer {}}
     if {$channel ne ""} {
         fileevent $channel readable {}
-        foreach p [pid $channel] {
+        foreach p [expr {$terminate ? [pid $channel] : {}}] {
             if {$::tcl_platform(platform) eq "windows"} {
                 catch {exec [file join $::env(SystemRoot) System32 taskkill.exe] /PID $p /F}
             } else {catch {exec /bin/kill -TERM $p}}
@@ -52,18 +59,35 @@ proc stopSharing {} {
         catch {close $channel}
         set channel {}
     }
+}
+proc stopSharing {} {
+    global startupJob link
+    if {$startupJob ne ""} {after cancel $startupJob; set startupJob {}}
+    stopTunnel
     native stop
     set link {}
+}
+proc clearLink {} {
+    set ::link {}
+    set ::rendered 0
+    set ::action commandNone
+    set ::actionText {}
+    qrImage put "#fdfcfc" -to 0 0 244 244
+    .panel.link configure -cursor {} -takefocus 0
 }
 proc closeApp {} {
     stopSharing
     destroy .
 }
 proc startupError {reason} {
-    # A modal message runs its own event loop; detach the tunnel callback first.
     stopSharing
-    tk_messageBox -type ok -icon error -title QrOpen -message $reason
-    destroy .
+    clearLink
+    .panel.scan configure -text $reason
+    .panel.status configure -text {[!] no active tunnel}
+    .panel.change state disabled
+    set ::actionText "Retry connection"
+    set ::action startSharing
+    .panel.link configure -cursor hand2 -takefocus 1
 }
 proc qr244 {url} {
     # The native QR PPM already has the original four-module quiet zone.
@@ -93,17 +117,64 @@ proc qr244 {url} {
 proc showLink {publicUrl} {
     global link timer rendered
     if {$timer ne ""} {after cancel $timer; set timer {}}
+    qrImage configure -data [qr244 $publicUrl] -format ppm
     set link $publicUrl
-    qrImage configure -data [qr244 $link] -format ppm
+    set ::actionText $publicUrl
+    set ::action openLink
     set rendered 1
     .panel.scan configure -text "Scan with your phone"
     .panel.link configure -cursor hand2 -takefocus 1
     .panel.status configure -text {[x] secure tunnel active}
 }
+# Categorize only known messages. Never display or save raw helper output:
+# it can include a live URL, system paths, IPs, or configuration details.
+proc tunnelFailureKind {line} {
+    if {[regexp -nocase {status 429|too many requests|rate.limit} $line]} {return limited}
+    if {[regexp -nocase {certificate verify|certificate signed|x509:|tls handshake} $line]} {return tls}
+    if {[regexp -nocase {lookup .*no such host|lookup .*server misbehaving|lookup .*dial udp|could not resolve|failed to resolve|dns.*fail} $line]} {return dns}
+    if {[regexp -nocase {failed to dial.*quic|quic.*(timeout|no recent network activity)|registration.*(timed out|timeout)} $line]} {return quic}
+    if {[regexp -nocase {7844|failed to dial to edge|connection refused|network is unreachable} $line]} {return network}
+    if {[regexp -nocase {failed to request quick tunnel|quick tunnel provisioning failed} $line]} {return service}
+    return {}
+}
+proc tunnelEnded {state} {
+    global link candidate tunnelReason retryPending
+    set wasReady [expr {$link ne ""}]
+    stopTunnel [expr {$state eq "timeout"}]
+    clearLink
+    if {$tunnelReason eq "" && $state eq "timeout" && $candidate ne ""} {set tunnelReason quic}
+    if {!$wasReady && !$retryPending && $tunnelReason in {quic network service {}}} {
+        set retryPending 1
+        set protocol [expr {$tunnelReason eq "quic" ? "http2" : "auto"}]
+        .panel.scan configure -text "Reconnecting..."
+        .panel.status configure -text {[ ] retrying secure tunnel}
+        set ::startupJob [after 800 [list launchTunnel $protocol]]
+        return
+    }
+    if {$wasReady} {
+        set message "Cloudflare tunnel disconnected."
+    } else {
+        switch -- $tunnelReason {
+            dns {set message "Cloudflare DNS lookup failed."}
+            tls {set message "Cloudflare TLS connection failed."}
+            limited {set message "Cloudflare rate limit. Retry later."}
+            quic - network {set message "Cloudflare connection blocked or unavailable."}
+            service {set message "Cloudflare could not create a link."}
+            default {set message "Cloudflare closed before the link was ready."}
+        }
+    }
+    startupError $message
+}
 proc tunnelOutput {} {
-    global channel candidate registered link
+    global channel candidate registered link tunnelReason
     if {$channel eq ""} return
     while {[gets $channel line] >= 0} {
+        set kind [tunnelFailureKind $line]
+        # Generic shutdown/error-summary messages must not replace a more
+        # specific failure previously emitted by cloudflared.
+        if {$kind ne "" && ($tunnelReason in {{} network service} || $kind in {dns tls limited})} {
+            set tunnelReason $kind
+        }
         if {[regexp {https://[a-z0-9-]+\.trycloudflare\.com\M} $line candidateUrl]} {
             set candidate $candidateUrl
         }
@@ -112,9 +183,19 @@ proc tunnelOutput {} {
             if {[catch {showLink "$candidate$::sessionPath"} reason]} {startupError $reason; return}
         }
     }
-    if {[eof $channel]} {
-        startupError "The Cloudflare tunnel disconnected. Open QrOpen again to make a new link."
-    }
+    if {[eof $channel]} {tunnelEnded eof}
+}
+proc launchTunnel {protocol} {
+    set ::startupJob {}
+    set ::candidate {}
+    set ::registered 0
+    set ::tunnelReason {}
+    if {[catch {
+        set ::channel [open [list | {*}$::tunnelCommand --protocol $protocol --url $::origin 2>@1] r]
+        fconfigure $::channel -blocking 0 -buffering line
+        fileevent $::channel readable tunnelOutput
+        set ::timer [after 30000 [list tunnelEnded timeout]]
+    }]} {startupError "Could not launch cloudflared."}
 }
 proc startTunnel {local} {
     # Use an absolute executable from PATH. Never execute a copy from the working directory.
@@ -142,11 +223,12 @@ proc startTunnel {local} {
         }
     }
     if {$exe eq ""} {error "Install cloudflared to start a Cloudflare Quick Tunnel."}
-    regexp {^(http://[^/]+)(/.*)$} $local -> origin ::sessionPath
-    set ::channel [open [list | $exe tunnel {*}$tunnelOptions --url $origin 2>@1] r]
-    fconfigure $::channel -blocking 0 -buffering line
-    fileevent $::channel readable tunnelOutput
-    set ::timer [after 30000 {startupError "Cloudflare Quick Tunnel could not start. Check your internet connection and cloudflared configuration."}]
+    if {![regexp {^(http://127\.0\.0\.1:[0-9]+)(/.*)$} $local -> ::origin ::sessionPath]} {
+        error "Could not prepare the local sharing link."
+    }
+    set ::tunnelCommand [list $exe tunnel {*}$tunnelOptions]
+    set ::retryPending 0
+    launchTunnel auto
 }
 proc buildUi {} {
     set canvas "#fdfcfc"
@@ -187,12 +269,12 @@ proc buildUi {} {
     ttk::label .panel.hero.qr -image qrImage -background $canvas
     grid .panel.hero.qr
 
-    ttk::label .panel.scan -text "Connecting..." -style Body.TLabel -anchor center
+    ttk::label .panel.scan -text "Connecting..." -style Body.TLabel -anchor center -justify center -wraplength 285
     grid .panel.scan -row 3 -column 0 -columnspan 2 -sticky ew -pady {18 4}
-    ttk::label .panel.link -textvariable link -style Link.TLabel -anchor center -justify center -wraplength 300 -takefocus 0
+    ttk::label .panel.link -textvariable actionText -style Link.TLabel -anchor center -justify center -wraplength 300 -takefocus 0
     grid .panel.link -row 4 -column 0 -columnspan 2 -sticky ew
-    bind .panel.link <Button-1> openLink
-    bind .panel.link <Return> openLink
+    bind .panel.link <Button-1> activateLink
+    bind .panel.link <Return> activateLink
 
     ttk::separator .panel.rule -style Rule.TSeparator
     grid .panel.rule -row 5 -column 0 -columnspan 2 -sticky ew -pady 18
@@ -211,7 +293,10 @@ proc buildUi {} {
 proc startSharing {} {
     set ::startupJob {}
     if {[catch {
-        set ::sharedFolder [defaultFolder]
+        clearLink
+        .panel.scan configure -text "Connecting..."
+        .panel.status configure -text {[ ] starting secure tunnel}
+        if {$::sharedFolder eq ""} {set ::sharedFolder [defaultFolder]}
         set ::folderLabel [file nativename $::sharedFolder]
         set local [native start shared 127.0.0.1 $::sharedFolder]
         .panel.change state !disabled

@@ -39,6 +39,14 @@ link with people you trust. Quick Tunnels depend on Cloudflare. The app closes
 the connection when you close the window. Linux and standalone source builds
 can use a separately installed `cloudflared` on PATH.
 
+### If the QR code does not appear
+
+The window opens before Cloudflare connects. If the tunnel cannot be created,
+QrOpen keeps the window open and shows **Retry connection**. A failed QUIC
+connection can be retried over HTTP/2 without changing your shared folder.
+If the error persists, keep the exact message shown in the window. Cloudflare
+needs outbound connectivity; QrOpen does not change firewall settings.
+
 ## Build from source
 
 On Debian or Ubuntu:

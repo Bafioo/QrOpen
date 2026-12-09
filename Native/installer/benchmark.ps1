@@ -101,6 +101,18 @@ function Run-DelayedStartup {
     }
 }
 
+function Test-TunnelRecovery {
+    # The first subprocess exits with a QUIC error. Only HTTP/2 succeeds.
+    $env:QROPEN_FIXTURE_FAILURE = 'quic'
+    try {
+        $recovered = Run-Trial $Installed
+        Close-Trial $recovered
+        return [Math]::Round($recovered.Elapsed, 1)
+    } finally {
+        Remove-Item Env:QROPEN_FIXTURE_FAILURE -ErrorAction SilentlyContinue
+    }
+}
+
 function Summary([double[]] $Values) {
     $sorted = @($Values | Sort-Object)
     $middle = [int][Math]::Floor($sorted.Count / 2)
@@ -137,6 +149,7 @@ try {
     $env:QROPEN_FIXTURE_DELAY_MS = '3500'
     try { $delayed = Run-DelayedStartup }
     finally { Remove-Item Env:QROPEN_FIXTURE_DELAY_MS -ErrorAction SilentlyContinue }
+    $recovery = Test-TunnelRecovery
     $report = [ordered]@{
         platform = (Get-CimInstance Win32_OperatingSystem).Caption
         cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
@@ -147,6 +160,7 @@ try {
         original = (Summary $samples.original.ToArray())
         native = (Summary $samples.native.ToArray())
         delayed_tunnel = $delayed
+        recovered_after_quic_exit_ms = $recovery
     }
     $report | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $Review 'startup-benchmark.json') -Encoding utf8
     $report | ConvertTo-Json -Depth 4 | Write-Host
