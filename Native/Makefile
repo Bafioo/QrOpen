@@ -11,16 +11,15 @@ CFLAGS += -std=gnu11 -ffunction-sections -fdata-sections
 LDFLAGS += -Wl,--gc-sections
 ifeq ($(OS),Windows_NT)
 CPPFLAGS += -D_WIN32_WINNT=0x0601 -DWIN32_LEAN_AND_MEAN
-WIN_OBJECT = $(BUILD)/win_drop.o
 APP_RESOURCE = $(BUILD)/qropen-res.o
 WINDRES ?= windres
-LIBS = -lbcrypt -liphlpapi -lws2_32 -lshell32 -lcomctl32 -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic
+LIBS = -lbcrypt -liphlpapi -lws2_32 -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic
 EXT = .exe
 GUI_FLAGS = -mwindows
 else
 LIBS = -pthread -ldl -lm
 endif
-CORE = $(WIN_OBJECT) $(BUILD)/server.o $(BUILD)/platform.o $(BUILD)/civetweb.o $(BUILD)/qrcodegen.o
+CORE = $(BUILD)/server.o $(BUILD)/platform.o $(BUILD)/civetweb.o $(BUILD)/qrcodegen.o
 .PHONY: all deps test
 all: $(BUILD)/QrOpen$(EXT)
 deps:

@@ -94,12 +94,6 @@ static int qr(Tcl_Interp *ip,const char *url) {
 static int native(ClientData data,Tcl_Interp *ip,int argc,Tcl_Obj *const argv[]) {
     (void)data;
     const char *cmd=argc>1?Tcl_GetString(argv[1]):"";
-#ifdef _WIN32
-    if (argc==3 && !strcmp(cmd,"drop")) {
-        extern int install_drop(Tcl_Interp *,Tcl_Obj *);
-        return install_drop(ip,argv[2]);
-    }
-#endif
     if (argc==5 && !strcmp(cmd,"start")) return start(ip,argv[2],argv[3],argv[4]);
     if (argc==3 && !strcmp(cmd,"qr")) return qr(ip,Tcl_GetString(argv[2]));
     if (argc==3 && !strcmp(cmd,"folder")) {
@@ -111,20 +105,8 @@ static int native(ClientData data,Tcl_Interp *ip,int argc,Tcl_Obj *const argv[])
     }
     if (argc==2 && !strcmp(cmd,"logo"))
         Tcl_SetObjResult(ip,Tcl_NewStringObj(logo_b64,-1));
-    else if (argc==2 && !strcmp(cmd,"interfaces")) Tcl_SetObjResult(ip,interfaces());
     else if (argc==2 && !strcmp(cmd,"stop")) session_stop(&session);
-    else if (argc==2 && !strcmp(cmd,"status")) {
-        if (session.http) {
-            mg_lock_context(session.http);
-            Tcl_DString label;
-            Tcl_Encoding enc=Tcl_GetEncoding(NULL,"utf-8");
-            Tcl_ExternalToUtfDString(enc,session.last,-1,&label);
-            Tcl_SetObjResult(ip,Tcl_NewStringObj(Tcl_DStringValue(&label),-1));
-            Tcl_DStringFree(&label);
-            Tcl_FreeEncoding(enc);
-            mg_unlock_context(session.http);
-        }
-    } else return fail(ip,"Invalid session operation.");
+    else return fail(ip,"Invalid session operation.");
     return TCL_OK;
 }
 int main(int argc,char **argv) {

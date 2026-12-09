@@ -9,7 +9,6 @@ typedef struct {
     char *destination;
     SharedFile files[FILE_LIMIT];
     int count, port, received_count, shared;
-    char last[320];
     int64_t accepted;
 } Session;
 int session_listen(Session *s, const char *address);

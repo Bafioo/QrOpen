@@ -34,9 +34,6 @@ static int message(struct mg_connection *c, int code, const char *body) {
     mg_printf(c,"\r\n%s",body);
     return code;
 }
-static void activity(Session *s, const char *verb, const char *name) {
-    snprintf(s->last,sizeof(s->last),"%s %s",verb,name);
-}
 static int utf8_valid(const unsigned char *s) {
     while (*s) {
         unsigned b=*s++;
@@ -138,10 +135,12 @@ static int receive_file(struct mg_connection *c, Session *s) {
     }
     free(temp);
     free(folder);
-    mg_lock_context(ctx);
-    if (committed) activity(s,"Received",final);
-    else if (!s->shared) { --s->received_count; s->accepted-=r->content_length; }
-    mg_unlock_context(ctx);
+    if (!committed && !s->shared) {
+        mg_lock_context(ctx);
+        --s->received_count;
+        s->accepted-=r->content_length;
+        mg_unlock_context(ctx);
+    }
     return committed ? message(c,201,"Received") : message(c,500,"Could not save this file.");
 }
 
@@ -158,7 +157,9 @@ static int download(struct mg_connection *c, Session *s, const char *id) {
     if (!buf) return message(c,503,"Server busy");
     headers(c,200,"application/octet-stream",f->size);
     mg_printf(c,"Content-Disposition: attachment; filename*=UTF-8''%s\r\n\r\n",encoded);
+#ifdef _WIN32
     struct mg_context *ctx=mg_get_context(c);
+#endif
     int64_t offset=0;
     while (offset<f->size) {
         size_t want=(uint64_t)(f->size-offset)<capacity?(size_t)(f->size-offset):capacity;
@@ -173,10 +174,6 @@ static int download(struct mg_connection *c, Session *s, const char *id) {
         offset+=n;
     }
     free(buf);
-    if (offset != f->size) return 200;
-    mg_lock_context(ctx);
-    activity(s,"Sent",f->name);
-    mg_unlock_context(ctx);
     return 200;
 }
 typedef struct {

@@ -53,15 +53,13 @@ Captured from QrOpen using a sample file and an iPhone-sized browser in a local 
 5. Download listed files or select files to send to the computer.
 6. Close QrOpen to stop the server.
 
-> In the native preview, the desktop window opens while Cloudflare connects. If the QR code does not appear because the tunnel failed, select **Retry connection**.
+> The desktop window opens while Cloudflare connects. If the QR code does not appear because the tunnel failed, select **Retry connection**.
 
 ## `[$]` Installation
 
 ### Windows x64 — installer
 
-Download and run `QrOpen-Setup-x64.exe` from [Releases](https://github.com/Bafioo/QrOpen/releases) once the native version is published. Setup installs QrOpen for your Windows user and bundles Tcl/Tk and `cloudflared`. No Python or separate Cloudflare installation is required.
-
-For this branch before release, download **QrOpen-Windows-Installer** from a successful [Windows build](https://github.com/Bafioo/QrOpen/actions/workflows/native-preview.yml?query=branch%3Afeature%2Fnative-installer) and extract the same setup executable. [v1.1.0](https://github.com/Bafioo/QrOpen/releases/tag/v1.1.0) is the existing Python release and still requires a separate `cloudflared` installation.
+Download and run `QrOpen-Setup-x64.exe` from the [latest release](https://github.com/Bafioo/QrOpen/releases/latest). Setup installs QrOpen for your Windows user and bundles Tcl/Tk and `cloudflared`. No Python or separate Cloudflare installation is required.
 
 > The installer is not digitally signed. Windows SmartScreen may display a warning on first launch.
 

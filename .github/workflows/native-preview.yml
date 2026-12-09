@@ -1,7 +1,10 @@
-name: Native preview
+name: Native build
 on:
   push:
-    branches: [main, feature/native-installer]
+    branches: [main]
+    paths: ['Native/**', '.github/workflows/native-preview.yml', 'images/file-folder*.png', 'images/file-folder.ico', 'images/qropen-pixel-app.png']
+  pull_request:
+    branches: [main]
     paths: ['Native/**', '.github/workflows/native-preview.yml', 'images/file-folder*.png', 'images/file-folder.ico', 'images/qropen-pixel-app.png']
   workflow_dispatch:
 permissions:
